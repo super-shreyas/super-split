@@ -42,12 +42,28 @@ var SS = SS || {};
     return api('/api/join', { mode: f.mode, house: f.house, houseName: f.houseName, name: f.name, pin: f.pin, vpa: f.vpa }, false).then(function (d) {
       Y.session = { token: d.token, uid: d.uid, house: d.house, houseName: d.houseName }; Y.on = true; Y.v = null;
       lsSet(SKEY, JSON.stringify(Y.session));
+      Y.remember(Y.session);
       S.user.name = d.name; S.user.vpa = d.vpa; S.user.onboarded = true; S.demo = false; S.tabs = []; S.house = { code: d.house, name: d.houseName };
       applyMembers(d.members); Y.start(); return d;
     });
   };
+  // All houses this person is in, so one account can keep several persistent groups.
+  var HKEY = 'super.split.houses';
+  Y.houses = function () { try { return JSON.parse(lsGet(HKEY) || '[]'); } catch (e) { return []; } };
+  Y.remember = function (sess) {
+    var list = Y.houses().filter(function (h) { return h.house !== sess.house; });
+    list.unshift({ house: sess.house, houseName: sess.houseName, token: sess.token, uid: sess.uid });
+    lsSet(HKEY, JSON.stringify(list.slice(0, 8)));
+  };
+  Y.switchTo = function (code) {
+    var h = Y.houses().filter(function (x) { return x.house === code; })[0];
+    if (!h || Y.queue.length || (Y.session && Y.session.house === code)) return false;
+    Y.stop(); Y.session = { token: h.token, uid: h.uid, house: h.house, houseName: h.houseName }; Y.v = null; Y.members = [];
+    lsSet(SKEY, JSON.stringify(Y.session)); Y.remember(Y.session);
+    S.tabs = []; S.house = { code: h.house, name: h.houseName }; Y.start(); return true;
+  };
   Y.logout = function () {
-    Y.stop(); Y.on = false; Y.session = null; Y.v = null; Y.queue = []; lsDel(SKEY); lsDel(QKEY); S.house = null; S.tabs = [];
+    Y.stop(); Y.on = false; Y.session = null; Y.v = null; Y.queue = []; lsDel(SKEY); lsDel(QKEY); lsDel(HKEY); S.house = null; S.tabs = [];
   };
 
   // ---------- network ----------

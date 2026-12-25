@@ -115,6 +115,7 @@ SS.screens = SS.screens || {};
       else if (sh.type === 'profile') body = profileSheet();
       else if (sh.type === 'payapp') body = payAppSheet();
       else if (sh.type === 'install') body = installSheet();
+      else if (sh.type === 'joinhouse') body = joinHouseSheet();
       return '<div class="scrim" data-a="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + body + '</div>';
     }
   };
@@ -188,6 +189,23 @@ SS.screens = SS.screens || {};
       '<button class="btn-cta" data-a="closeSheet">Got it</button>';
   }
 
+  function joinHouseSheet() {
+    var j = S.joinHouse || {};
+    return '<div class="col gap12"><h2 style="font-size:22px;line-height:28px;font-weight:700">Join a house</h2><p class="lav body-md">Enter the code a friend shared. Your bills stay separate in each house.</p></div>' +
+      '<div class="col gap8"><input id="jh-code" class="note-input" style="text-align:left" value="' + esc(j.code || '') + '" data-input="jhCode" maxlength="6" placeholder="House code" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="House code">' +
+      '<input id="jh-pin" class="note-input" style="text-align:left" type="password" value="' + esc(j.pin || '') + '" data-input="jhPin" inputmode="numeric" maxlength="4" placeholder="Your 4-digit PIN" autocomplete="off" enterkeyhint="done" aria-label="Your PIN"></div>' +
+      (j.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(j.err) + '</span></div>' : '') +
+      '<button class="btn-cta" data-a="joinHouseSubmit"' + (j.busy ? ' disabled' : '') + '>' + (j.busy ? 'Please wait\u2026' : 'Join house') + '</button>' +
+      '<button class="btn-link" style="align-self:center" data-a="closeSheet">Cancel</button>';
+  }
+
+  function housesList() {
+    var cur = S.house && S.house.code, hs = SS.sync.houses().filter(function (h) { return h.house !== cur; });
+    return hs.map(function (h) {
+      return '<button class="option" data-a="switchHouse" data-h="' + esc(h.house) + '">' + I('people', 22, 'lav') + '<span class="col"><span style="font-size:16px;font-weight:600">' + esc(h.houseName) + '</span><span class="sub">Switch to this house</span></span></button>';
+    }).join('');
+  }
+
   function profileSheet() {
     var iosHint = SS.pwa && SS.pwa.isIosSafari && !SS.pwa.standalone;
     var canInstall = SS.pwa && SS.pwa.canInstall;
@@ -200,7 +218,7 @@ SS.screens = SS.screens || {};
         var on = (SS.icons ? SS.icons.get() : 'dark') === v;
         return '<button class="option" style="flex:1;justify-content:center' + (on ? ';border-color:var(--lime)' : '') + '" data-a="setIcon" data-v="' + v + '"><img src="icons/' + (v === 'lime' ? 'lime/' : '') + 'favicon-32.png" width="32" height="32" alt="" style="border-radius:8px"><span style="font-size:16px;font-weight:600;text-transform:capitalize">' + v + '</span></button>';
       }).join('') + '</div><button class="option" data-a="toggleFlag" data-f="reducedMotion">' + I('sliders', 22, 'lav') + '<span class="col"><span style="font-size:16px;font-weight:600">Reduce motion</span><span class="sub">' + (S.flags.reducedMotion ? 'On' : 'Off') + '</span></span></button>' +
-      (SS.sync.on ? '<div class="option">' + I('people', 22, 'lime') + '<span class="col"><span style="font-size:16px;font-weight:600">' + esc(S.house ? S.house.name : 'Your flat') + '</span><span class="sub">House code ' + esc(S.house ? S.house.code : '') + ' \u2022 ' + SS.sync.members.length + ' people</span></span></div><button class="option" data-a="inviteShare">' + I('userplus', 22, 'lav') + '<span style="font-size:16px;font-weight:600">Invite a flatmate</span></button>' : '') +
+      (SS.sync.on ? '<div class="option">' + I('people', 22, 'lime') + '<span class="col"><span style="font-size:16px;font-weight:600">' + esc(S.house ? S.house.name : 'Your flat') + '</span><span class="sub">House code ' + esc(S.house ? S.house.code : '') + ' \u2022 ' + SS.sync.members.length + ' people</span></span></div><button class="option" data-a="inviteShare">' + I('userplus', 22, 'lav') + '<span style="font-size:16px;font-weight:600">Invite to this group</span></button>' + housesList() : '') +
       '<button class="option" data-a="logout">' + I('logout', 22, 'lav') + '<span style="font-size:16px;font-weight:600">Log out</span></button></div>' +
       '<button class="btn-link" style="align-self:center" data-a="closeSheet">Close</button>';
   }

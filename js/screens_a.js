@@ -119,6 +119,15 @@ SS.shell = function (o) {
       '<span class="col grow" style="min-width:0"><span class="trunc" style="font-size:16px;font-weight:600">' + title + '</span><span class="sm lav trunc">' + sub + '</span></span></span>' + badge + '</button>';
   }
 
+  // Persistent group: who you usually split with, plus invite / join another house.
+  function groupCard() {
+    if (!SS.sync.on || !S.house) return '';
+    var n = SS.sync.members.length;
+    return '<section class="row-card" style="padding:14px;display:flex;flex-direction:column;gap:10px"><div class="row between"><span class="col"><span class="label-up">Your group</span><span style="font-size:16px;font-weight:600">' + esc(S.house.name) + '</span></span><span class="sm lav">' + n + (n === 1 ? ' person' : ' people') + '</span></div>' +
+      '<div class="row" style="gap:8px"><button class="btn-ghost" style="flex:1;min-height:40px;font-size:14px" data-a="inviteShare">' + I('userplus', 18) + ' Invite</button>' +
+      '<button class="btn-ghost" style="flex:1;min-height:40px;font-size:14px" data-a="openJoinHouse">' + I('people', 18) + ' Join a house</button></div></section>';
+  }
+
   SS.screens.home = function () {
     var open = SS.openOwed(), owe = SS.oweTabs(), hist = SS.history();
     if (!open.length && !owe.length) return SS.screens.empty({ kind: hist.length ? 'clear' : 'first' });
@@ -142,7 +151,7 @@ SS.shell = function (o) {
       '<div class="row between"><span class="hero-pill">' + heroLabel + '</span><i class="live-dot"></i></div>' +
       '<div class="col gap4"><div class="font-dot hero-amt">' + U.dot(nb.net === 0 ? 0 : Math.abs(nb.net), { sign: sign }) + '</div>' +
       '<p class="lav body-md">' + parts.join(' \u2022 ') + '</p></div>' + prog + '</section>';
-    var main = '<div class="home-top">' + U.wordmark() + '<button class="profile-btn" data-a="sheet" data-s="profile" aria-label="Open profile">' + U.avatar('you', 48, 'lime') + '</button></div>' + U.installHint() + hero;
+    var main = '<div class="home-top">' + U.wordmark() + '<button class="profile-btn" data-a="sheet" data-s="profile" aria-label="Open profile">' + U.avatar('you', 48, 'lime') + '</button></div>' + U.installHint() + hero + groupCard();
     if (open.length) {
       main += '<section class="col gap12"><div class="row between"><h2 class="label-up">Active tabs</h2><span class="sm lime">' + open.length + ' open</span></div>' +
         open.map(tabCard).join('') + '</section>';
@@ -170,7 +179,7 @@ SS.shell = function (o) {
         '<div style="height:150px;position:relative;width:100%;overflow:hidden"><div class="mascot-glow" style="right:-20px;top:20px;width:220px;height:200px"></div>' +
         '<img class="mascot" style="position:absolute;right:-6px;top:0;width:150px" src="' + SS.assets.mascot + '" alt="" draggable="false"></div></div>';
     var main = '<div class="home-top">' + U.wordmark() + '<button class="profile-btn" data-a="sheet" data-s="profile" aria-label="Open profile">' + U.avatar('you', 48, 'lime') + '</button></div>' + U.installHint() +
-      hero + card +
+      hero + card + groupCard() +
       '<button class="btn-cta" style="margin-top:auto" data-a="newSplit">' + I('plus', 20) + (clear ? ' Split something new' : ' Start your first split') + '</button>' +
       '';
     return SS.shell({ main: main, dock: 'home' });

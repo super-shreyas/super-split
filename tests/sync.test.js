@@ -131,3 +131,17 @@ test('join screen renders and every control has a handler', async () => {
 test('house invite link prefills the join form', () => {
   const { SS } = load(); assert.strictEqual(SS.link.houseFromHash('#/j/abc234'), 'ABC234'); assert.strictEqual(SS.link.houseFromHash('#/j/ab'), null);
 });
+
+test('home: a solo user joins another house by code and lands in it', async () => {
+  const st = memoryStore();
+  const host = await phone(st, { mode: 'create', houseName: 'Flat', name: 'Shreyas', pin: '1234', vpa: 'shreyas@okhdfcbank' });
+  const me = await phone(st, { mode: 'create', houseName: "Utsav's group", name: 'Utsav', pin: '4321', vpa: 'utsav@ybl' });
+  const solo = me.S.house.code;
+  me.SS.act.openJoinHouse(); me.SS.input.jhCode(host.S.house.code); me.SS.input.jhPin('4321');
+  me.SS.act.joinHouseSubmit(); await tick();
+  assert.notStrictEqual(me.S.house.code, solo);
+  assert.strictEqual(me.S.house.code, host.S.house.code);
+  assert.strictEqual(me.S.sheet, null);
+  assert.ok(me.SS.screens.home().includes('Your group'));
+  me.SS.act.openJoinHouse(); assert.ok(me.SS.sheets.render().includes('Join a house'));
+});

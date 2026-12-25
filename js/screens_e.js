@@ -1,9 +1,9 @@
-/* Screen E: join or create a house (name + 4-digit PIN + house code). */
+/* Screen E: onboarding (name + PIN + UPI ID; a personal group is created behind the scenes) and joining a house by code. */
 var SS = SS || {};
 SS.screens = SS.screens || {};
 (function () {
   var S = SS.state, U = SS.ui, I = SS.icon, esc = U.esc;
-  S.joinForm = S.joinForm || { mode: 'join', name: '', pin: '', house: '', houseName: '', vpa: '', vpaMode: 'phone', vpaLocal: '', vpaHandle: '', vpaOther: '', err: '', busy: false };
+  S.joinForm = S.joinForm || { mode: 'create', name: '', pin: '', house: '', houseName: '', vpa: '', vpaMode: 'phone', vpaLocal: '', vpaHandle: '', vpaOther: '', err: '', busy: false };
 
   // UPI ID = id + "@" + handle. Picking the handle from chips means "@" is never typed, and a
   // mobile-number ID gets a pure number pad (no switching keyboards mid-ID).
@@ -35,19 +35,16 @@ SS.screens = SS.screens || {};
       return '<label class="col gap8"><span class="label-up">' + label + '</span><input id="' + id + '" class="note-input" style="text-align:left" value="' + esc(val) + '" ' + attrs + '></label>';
     }
     var main = '<div class="row between" style="padding-top:8px">' + U.wordmark() + '</div>' +
-      '<h1 style="font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.5px">' + (create ? 'Start your flat' : 'Join your flat') + '</h1>' +
-      '<p class="lav body-md" style="margin-top:-6px">' + (create ? 'Create a house, then share the code with your flatmates.' : 'Enter the house code your flatmate shared.') + '</p>' +
-      '<div class="mode-tabs" role="tablist" style="display:flex;gap:6px">' +
-      ['join', 'create'].map(function (m) { return '<button role="tab" class="btn-ghost' + (f.mode === m ? ' on' : '') + '" style="flex:1;min-height:44px' + (f.mode === m ? ';border-color:var(--lime);color:var(--lime)' : '') + '" data-a="joinMode" data-m="' + m + '">' + (m === 'join' ? 'Join a house' : 'Create a house') + '</button>'; }).join('') + '</div>' +
-      (create ? field('jf-house', 'House name', f.houseName, 'data-input="jfHouseName" maxlength="30" placeholder="Flat 4B" autocapitalize="words"')
-        : field('jf-house', 'House code', f.house, 'data-input="jfHouse" maxlength="6" placeholder="ABC234" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"')) +
-      field('jf-name', 'Your name', f.name, 'data-input="jfName" maxlength="20" placeholder="Utsav" autocapitalize="words" autocomplete="off"') +
+      '<h1 style="font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.5px">' + (create ? 'Split bills, get paid back' : 'Join a house') + '</h1>' +
+      '<p class="lav body-md" style="margin-top:-6px">' + (create ? 'Add friends, split any bill, and they pay from their own UPI app.' : 'Enter the house code your friend shared. Use the same name and PIN to sign back in.') + '</p>' +
+      (create ? '' : field('jf-house', 'House code', f.house, 'data-input="jfHouse" maxlength="6" placeholder="ABC234" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"')) +
+      field('jf-name', 'Your name', f.name, 'data-input="jfName" maxlength="20" placeholder="Your name" autocapitalize="words" autocomplete="off"') +
       field('jf-pin', 'Your 4-digit PIN', f.pin, 'data-input="jfPin" type="password" inputmode="numeric" maxlength="4" placeholder="\u2022\u2022\u2022\u2022" autocomplete="off"') +
       vpaField(f) +
       (f.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(f.err) + '</span></div>' : '') +
-      '<p class="lav sm">Same name and PIN signs you back in on any phone. Don\u2019t forget your PIN.</p>';
-    var cta = U.ctaBar('<button class="btn-cta" data-a="joinSubmit"' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'Please wait\u2026' : (create ? 'Create house' : 'Join house') + ' ' + I('arrow', 20)) + '</button>' +
-      '');
+      '<p class="lav sm">Your PIN keeps your bills private. Don\u2019t forget it.</p>';
+    var cta = U.ctaBar('<button class="btn-cta" data-a="joinSubmit"' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'Please wait\u2026' : (create ? 'Get started' : 'Join house') + ' ' + I('arrow', 20)) + '</button>' +
+      '<button class="btn-link" style="align-self:center" data-a="joinMode" data-m="' + (create ? 'join' : 'create') + '">' + (create ? 'Have a house code or already signed up?' : 'New here? Get started') + '</button>');
     return SS.shell({ main: main, cta: cta });
   };
 
@@ -81,10 +78,10 @@ SS.screens = SS.screens || {};
     else if (!SS.link.isVpa(f.vpa)) f.err = 'Enter a valid UPI ID, like name@okhdfcbank.';
     if (f.err) return;
     f.busy = true;
-    SS.sync.login(f).then(function (d) {
+    SS.sync.login(f.mode === 'create' ? Object.assign({}, f, { houseName: f.name.trim().slice(0, 16) + "'s group" }) : f).then(function (d) {
       f.busy = false; f.pin = '';
       S.stack = []; S.route = { name: 'home', params: {} };
-      SS.toast(f.mode === 'create' ? 'House created. Code ' + d.house : 'Welcome, ' + d.name);
+      SS.toast('Welcome, ' + d.name);
       // Onboarding: offer Add to Home Screen once, only in iOS Safari.
       var P = SS.pwa, asked = false;
       try { asked = localStorage.getItem('ss.installAsked') === '1'; if (!asked) localStorage.setItem('ss.installAsked', '1'); } catch (e) { }
@@ -92,6 +89,24 @@ SS.screens = SS.screens || {};
       SS.touch();
     }, function (e) { f.busy = false; f.err = e.message || 'Could not connect.'; SS.touch(); });
   };
+  // Home: join another house (a persistent group) with the code; name, UPI ID come from this account.
+  S.joinHouse = S.joinHouse || { code: '', pin: '', err: '', busy: false };
+  SS.input.jhCode = function (v) { var c = String(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); S.joinHouse.code = c; return c; };
+  SS.input.jhPin = function (v) { var c = String(v).replace(/\D/g, '').slice(0, 4); S.joinHouse.pin = c; return c; };
+  act.openJoinHouse = function () { S.joinHouse = { code: '', pin: '', err: '', busy: false }; S.sheet = { type: 'joinhouse' }; };
+  act.joinHouseSubmit = function () {
+    var j = S.joinHouse; j.err = '';
+    if (!/^[A-Z0-9]{6}$/.test(j.code)) j.err = 'House code is 6 characters.';
+    else if (!/^\d{4}$/.test(j.pin)) j.err = 'Enter your 4-digit PIN.';
+    if (!j.err && SS.sync.queue.length) j.err = 'Still syncing. Try again in a moment.';
+    if (j.err) return;
+    j.busy = true;
+    SS.sync.login({ mode: 'join', house: j.code, name: S.user.name, pin: j.pin, vpa: S.user.vpa }).then(function (d) {
+      j.busy = false; S.sheet = null; S.stack = []; S.route = { name: 'home', params: {} };
+      SS.toast('Joined ' + d.houseName); SS.touch();
+    }, function (e) { j.busy = false; j.err = e.message || 'Could not connect.'; SS.touch(); });
+  };
+  act.switchHouse = function (d) { if (SS.sync.switchTo(d.h)) { S.sheet = null; S.stack = []; S.route = { name: 'home', params: {} }; SS.toast('Switched to ' + S.house.name); } };
   act.inviteShare = function () {
     SS.shareText(SS.sync.inviteText(), function (ok, aborted, copied) { if (ok) { SS.toast(copied ? 'Invite copied' : 'Invite sent'); SS.touch(); } });
   };
