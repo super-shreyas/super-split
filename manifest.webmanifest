@@ -1,0 +1,22 @@
+{
+  "name": "super.split",
+  "short_name": "super.split",
+  "description": "Split a bill, send one link, track who paid.",
+  "id": "/",
+  "start_url": "./index.html?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09090D",
+  "theme_color": "#09090D",
+  "lang": "en-IN",
+  "categories": ["finance", "utilities"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "New split", "short_name": "New split", "url": "./index.html?action=new", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
+  ]
+}
