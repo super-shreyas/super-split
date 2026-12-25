@@ -59,3 +59,17 @@ SS.pwa = { canInstall: false, promptEvent: null, standalone: false, isIosSafari:
     });
   }
 })();
+
+SS.icons = {
+  get: function () { try { return localStorage.getItem('ss.icon') === 'lime' ? 'lime' : 'dark'; } catch (e) { return 'dark'; } },
+  apply: function (v) {
+    if (typeof document === 'undefined') return;
+    var d = v === 'lime' ? 'icons/lime/' : 'icons/';
+    var set = function (sel, href) { var l = document.querySelector(sel); if (l) l.setAttribute('href', href); };
+    set('link[rel=apple-touch-icon]', d + 'apple-touch-icon-180.png');
+    set('link[rel=icon]', d + 'favicon-32.png');
+    set('link[rel=manifest]', v === 'lime' ? 'manifest-lime.webmanifest' : 'manifest.webmanifest');
+  },
+  set: function (v) { try { localStorage.setItem('ss.icon', v); } catch (e) { } SS.icons.apply(v); }
+};
+SS.icons.apply(SS.icons.get());

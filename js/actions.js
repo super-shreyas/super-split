@@ -361,6 +361,7 @@ var SS = SS || {};
     else { S.route = { name: 'postpay', params: {} }; }
   };
   act.dismissHint = function () { S.user.hintDismissed = true; };
+  act.setIcon = function (d) { SS.icons.set(d.v); SS.toast('Icon set. Remove the app and Add to Home Screen again to see it.'); };
   act.goHome = function () { clearTimeout(SS._payT); S.pass = null; S.stack = []; S.route = { name: 'home', params: {} }; };
   act.exitPass = function () { clearTimeout(SS._payT); S.pass = null; SS.back(); };
   act.installApp = function () {

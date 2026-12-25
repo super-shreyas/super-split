@@ -1,11 +1,12 @@
 /* super.split service worker. Bump VERSION on every release. */
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'super-split-' + VERSION;
-const SHELL = ['./', 'index.html', 'offline.html', 'manifest.webmanifest', 'css/app.css',
+const SHELL = ['./', 'index.html', 'offline.html', 'manifest.webmanifest', 'manifest-lime.webmanifest', 'css/app.css',
   'js/money.js', 'js/assets.js', 'js/icons.js', 'js/avatars.js', 'js/store.js', 'js/links.js', 'js/ui.js', 'js/screens_a.js', 'js/screens_b.js',
   'js/screens_c.js', 'js/screens_d.js', 'js/actions.js', 'js/app.js', 'js/tools.js', 'js/pwa.js',
   'assets/mascot.webp', 'assets/you.jpg', 'assets/karan.jpg', 'assets/priya.jpg',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon-180.png', 'icons/favicon-32.png'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon-180.png', 'icons/favicon-32.png',
+  'icons/lime/icon-192.png', 'icons/lime/icon-512.png', 'icons/lime/maskable-512.png', 'icons/lime/apple-touch-icon-180.png', 'icons/lime/favicon-32.png'];
 
 self.addEventListener('install', e => {
   // Activation waits for the user: the page posts SKIP_WAITING after they accept the update prompt.

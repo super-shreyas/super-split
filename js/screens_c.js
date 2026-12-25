@@ -186,7 +186,10 @@ SS.screens = SS.screens || {};
       : iosHint ? '<div class="notice plain">' + I('info', 20) + '<span>To install: tap Share, then Add to Home Screen.</span></div>' : '';
     return '<div class="col gap12" style="align-items:center">' + U.avatar('you', 88, 'lime') + '<h2 style="font-size:24px;font-weight:700">' + esc(SS.userName()) + '</h2>' +
       '<span class="pill pill-count" style="gap:8px">' + I('shield', 14) + esc(S.user.vpa || 'No UPI ID') + ' \u2022 verified</span></div>' + install +
-      '<div class="col gap8"><button class="option" data-a="toggleFlag" data-f="reducedMotion">' + I('sliders', 22, 'lav') + '<span class="col"><span style="font-size:16px;font-weight:600">Reduce motion</span><span class="sub">' + (S.flags.reducedMotion ? 'On' : 'Off') + '</span></span></button>' +
+      '<div class="col gap8"><span class="sub">App icon</span><div style="display:flex;gap:8px">' + ['dark', 'lime'].map(function (v) {
+        var on = (SS.icons ? SS.icons.get() : 'dark') === v;
+        return '<button class="option" style="flex:1;justify-content:center' + (on ? ';border-color:var(--lime)' : '') + '" data-a="setIcon" data-v="' + v + '"><img src="icons/' + (v === 'lime' ? 'lime/' : '') + 'favicon-32.png" width="32" height="32" alt="" style="border-radius:8px"><span style="font-size:16px;font-weight:600;text-transform:capitalize">' + v + '</span></button>';
+      }).join('') + '</div><button class="option" data-a="toggleFlag" data-f="reducedMotion">' + I('sliders', 22, 'lav') + '<span class="col"><span style="font-size:16px;font-weight:600">Reduce motion</span><span class="sub">' + (S.flags.reducedMotion ? 'On' : 'Off') + '</span></span></button>' +
       '<button class="option" data-a="resetDemo">' + I('refresh', 22, 'lav') + '<span class="col"><span style="font-size:16px;font-weight:600">Reset demo data</span><span class="sub">Brings back the Third Wave Coffee example</span></span></button>' +
       '<button class="option" data-a="logout">' + I('logout', 22, 'lav') + '<span style="font-size:16px;font-weight:600">Log out</span></button></div>' +
       '<button class="btn-link" style="align-self:center" data-a="closeSheet">Close</button>';
