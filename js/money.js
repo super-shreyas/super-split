@@ -51,6 +51,13 @@ SS.money = (function () {
     return next;
   }
 
+  // Native-keyboard entry: rebuild a clean amount string from whatever the field now holds.
+  function sanitizeAmount(v) {
+    var s = '';
+    String(v || '').split('').forEach(function (ch) { if (/[\d.]/.test(ch)) s = pushKey(s, ch); });
+    return s;
+  }
+
   // Largest-remainder allocation. weights: array of non-negative numbers.
   // order: array of indexes, earlier index wins ties (payer first).
   function allocate(total, weights, order) {
@@ -238,6 +245,7 @@ SS.money = (function () {
     groupIndian: groupIndian,
     parseAmount: parseAmount,
     pushKey: pushKey,
+    sanitizeAmount: sanitizeAmount,
     allocate: allocate,
     splitEqual: splitEqual,
     splitPercent: splitPercent,

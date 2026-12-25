@@ -80,7 +80,7 @@ var SS = SS || {};
     clearTimeout(SS._splashT);
     if (S.route.name !== 'splash') return;
     S.stack = [];
-    S.route = { name: S.user.onboarded ? 'home' : 'onboarding', params: {} };
+    S.route = { name: SS.sync.on || (S.user.onboarded && S.demo) ? 'home' : 'join', params: {} };
   };
   SS.input.obName = function (v) { S.onboard.name = v; };
   SS.input.obUpi = function (v) { S.onboard.upi = v; if (S.onboard.upiStatus === 'invalid') S.onboard.upiStatus = 'empty'; };
@@ -108,7 +108,7 @@ var SS = SS || {};
     SS.toast('Welcome, ' + S.user.name + '!');
   };
   act.relogin = function () { S.stack = []; S.route = { name: 'home', params: {} }; SS.toast('Welcome back'); };
-  act.logout = function () { SS.clearSave(); SS.loadScenario('fresh'); };
+  act.logout = function () { if (SS.sync.on) { act.syncLogout(); return; } SS.clearSave(); SS.loadScenario('fresh'); };
   act.resetDemo = function () { SS.loadScenario('owed'); SS.toast('Demo data restored'); };
   act.scenario = function (d) { SS.loadScenario(d.n); };
 
@@ -131,26 +131,22 @@ var SS = SS || {};
     var D = S.draft; if (!D || D.mode !== 'percent') return;
     D.pct = M.rebalancePercent(D.pct, D.squad, pid, Number(v), D.locked, D.payerId);
   };
-  act.kpOpen = function (d) {
-    var D = S.draft; if (!D) return;
-    var t = d.t;
-    D.kp = { target: t, fresh: true };
-    if (t !== 'amount') { D.focus = t; D.exactStr[t] = paiseToStr(D.exact[t] || 0); }
+  // Native keyboard: handlers return the cleaned string so the field can be corrected without a re-render.
+  SS.input.amt = function (v) {
+    var D = S.draft; if (!D) return v;
+    var s = M.sanitizeAmount(v);
+    D.amountStr = s; SS.reseed(D);
+    return s;
   };
-  act.key = function (d) {
-    var D = S.draft; if (!D || !D.kp) return;
-    var t = D.kp.target, key = d.k;
-    var cur = t === 'amount' ? D.amountStr : (D.exactStr[t] || '');
-    if (D.kp.fresh && key !== 'back') cur = '';
-    D.kp.fresh = false;
-    var nxt = M.pushKey(cur, key);
-    if (t === 'amount') { D.amountStr = nxt; SS.reseed(D); }
-    else { D.exactStr[t] = nxt; D.exact[t] = M.parseAmount(nxt); D.edited[t] = true; D.focus = t; }
+  SS.input.exactAmt = function (v, el) {
+    var D = S.draft, pid = el && el.getAttribute('data-pid'); if (!D || !pid) return v;
+    var s = M.sanitizeAmount(v);
+    D.exactStr[pid] = s; D.exact[pid] = M.parseAmount(s); D.edited[pid] = true; D.focus = pid;
+    return s;
   };
-  act.kpDone = function () { if (S.draft) S.draft.kp = null; };
   act.setMode = function (d) {
     var D = S.draft; if (!D || D.mode === d.m) return;
-    if (d.m === 'equal') { D.mode = 'equal'; D.focus = null; D.kp = D.amountStr ? null : { target: 'amount', fresh: true }; }
+    if (d.m === 'equal') { D.mode = 'equal'; D.focus = null; }
     else SS.setMode(D, d.m);
   };
   act.toggleFriend = function (d) { SS.toggleSquad(S.draft, d.pid); };
@@ -270,6 +266,7 @@ var SS = SS || {};
     var t = need(d.id); if (!t) return;
     t.status[d.pid] = 'seen'; t.notReceived[d.pid] = true;
     SS.afterStatus(t);
+    if (SS.sync.on) SS.sync.notReceived(t, d.pid);
     SS.toast("Told " + SS.nameOf(d.pid) + " it hasn't arrived", 'warn');
   };
   act.editBill = function (d) {
@@ -285,6 +282,7 @@ var SS = SS || {};
   act.deleteDo = function (d) {
     var t = need(d.id); if (!t || M.isLocked(t)) return;
     S.tabs = S.tabs.filter(function (x) { return x.id !== d.id; });
+    if (SS.sync.on) SS.sync.remove(d.id);
     S.sheet = null; S.stack = []; S.route = { name: 'home', params: {} };
     SS.toast('Bill deleted');
   };
@@ -310,7 +308,7 @@ var SS = SS || {};
   act.payOpened = function () {
     var ps = S.pass; if (!ps) return;
     var tab = need(ps.tabId); if (!tab) return;
-    if (!M.PAID[tab.status[ps.pid]]) tab.status[ps.pid] = 'paying';
+    if (!M.PAID[tab.status[ps.pid]] && tab.status[ps.pid] !== 'paying') { tab.status[ps.pid] = 'paying'; if (SS.sync.on) SS.sync.status(tab, ps.pid, 'paying'); }
     ps.step = 'waiting'; S.sheet = null;
   };
   act.tellPaid = function () {
@@ -335,7 +333,7 @@ var SS = SS || {};
   act.friendFailed = function () {
     var ps = S.pass; if (!ps) return;
     var tab = need(ps.tabId);
-    tab.status[ps.pid] = 'seen'; ps.step = 'default';
+    tab.status[ps.pid] = 'seen'; ps.step = 'default'; if (SS.sync.on) SS.sync.status(tab, ps.pid, 'seen');
     SS.toast("No worries. Try again when you're ready.");
   };
   act.simCallback = function () {

@@ -79,6 +79,7 @@ var SS = SS || {};
   };
 
   // Pull "#/p/<payload>" out of a hash string.
+  L.houseFromHash = function (hash) { var m = /^#\/j\/([A-Za-z0-9]{6})$/.exec(hash || ''); return m ? m[1].toUpperCase() : null; };
   L.fromHash = function (hash) { var m = /^#\/p\/([A-Za-z0-9_-]+)$/.exec(hash || ''); return m ? L.decode(m[1]) : null; };
 
   // Turn an incoming pass into a local "you owe" tab. Idempotent: re-opening the link keeps progress.
@@ -116,7 +117,7 @@ var SS = SS || {};
 
   // Plain-text messages for the iOS share sheet.
   L.nudgeText = function (tab, pid) {
-    return 'Reminder: ' + M.fmt(tab.shares[pid]) + ' for ' + tab.title + '. Pay here: ' + L.url(tab, pid);
+    return 'Reminder: ' + M.fmt(tab.shares[pid]) + ' for ' + tab.title + '. Pay here: ' + SS.passLink(tab, pid);
   };
   L.paidText = function (tab, pid) {
     return 'Paid ' + M.fmt(tab.shares[pid]) + ' for ' + tab.title + '. Please confirm when it lands. (ref ' + tab.passCodes[pid] + ')';

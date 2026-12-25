@@ -41,7 +41,7 @@ test('nudge rules: 1 per person per 24h, max 3 per tab, locked while SENT within
 test('create split: equal, indivisible, creator pays; lands on share; totals conserve', () => {
   const h = fresh('first_run'); const { SS } = h, S = SS.state, A = SS.act, M = SS.money;
   A.newSplit();
-  '1000'.split('').forEach(k => A.key({ k }));
+  SS.input.amt('1000');
   const D = S.draft; assert.strictEqual(SS.draftTotal(D), 100000);
   const before = S.tabs.length;
   A.createSplit();

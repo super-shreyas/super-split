@@ -30,3 +30,9 @@ Users see an "Update ready" bar; SW activates only after they tap Reload.
 - Pass links are not signed: anyone with the link can see the amount and your UPI ID. Fine for flatmates.
 - Dev tools panel: append `?tools=1` to the URL.
 - To verify on device: UPI app schemes (`gpay://`, `phonepe://`, `paytmmp://`, `upi://`), share sheet, install icon/splash.
+
+## Live sync (Vercel + Redis)
+- `api/*.js` + `lib/*.js` are Vercel serverless functions. Data lives in Upstash Redis, added from Vercel > Storage / Marketplace. Env vars (`UPSTASH_REDIS_REST_URL`/`_TOKEN` or `KV_REST_API_URL`/`_TOKEN`) are injected automatically.
+- Sign-in = house code + name + 4-digit PIN. All rules (who can confirm, lock after first payment, nudge limits, amounts) are enforced in `lib/service.js` and tested in `tests/server.test.js`.
+- The app polls every 5s while active (20s when idle, paused when hidden) using a version counter, so a poll costs 2 Redis commands.
+- Without the database configured, `/api/*` returns 503 and the app can't sign in.

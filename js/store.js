@@ -73,8 +73,8 @@ var SS = SS || {};
     for (var k = 0; k < 4; k++) out += A[(h >>> (k * 5)) & 31];
     return out;
   };
-  SS.passLink = function (tab, pid) { return SS.link ? SS.link.url(tab, pid) : 'split.link/' + (tab.passCodes[pid] || '----'); };
-  SS.shortLink = function (tab, pid) { return 'super.split/p/' + (tab.passCodes[pid] || '----'); };
+  SS.passLink = function (tab, pid) { if (SS.sync && SS.sync.on) return SS.link.baseUrl(); return SS.link ? SS.link.url(tab, pid) : 'split.link/' + (tab.passCodes[pid] || '----'); };
+  SS.shortLink = function (tab, pid) { if (SS.sync && SS.sync.on) return SS.link.baseUrl().replace(/^https?:\/\//, '').replace(/\/$/, ''); return 'super.split/p/' + (tab.passCodes[pid] || '----'); };
   SS.shareMessage = function (tab, pid) {
     var n = Object.keys(tab.shares).length;
     var tail = tab.mode === 'equal' ? ', split ' + n + ' ways' : '';
@@ -98,6 +98,7 @@ var SS = SS || {};
   };
   SS.setStatus = function (tab, pid, st, source) {
     tab.status[pid] = st;
+    if (SS.sync && SS.sync.on) SS.sync.status(tab, pid, st, source);
     if (M.PAID[st]) { tab.paidAt[pid] = SS.now(); tab.paidSource[pid] = source || 'creator'; tab.notReceived[pid] = false; }
     if (st === 'claimed') tab.claimedAt[pid] = SS.now();
     SS.afterStatus(tab);
@@ -117,6 +118,7 @@ var SS = SS || {};
   SS.doNudge = function (tab, pid) {
     var n = tab.nudges[pid] || (tab.nudges[pid] = { count: 0, last: 0 });
     n.count++; n.last = SS.now();
+    if (SS.sync && SS.sync.on) SS.sync.nudge(tab, pid);
   };
 
   // ---------- derived lists ----------
@@ -234,11 +236,17 @@ var SS = SS || {};
   };
 
   // ---------- draft (New Split) ----------
+  SS.defaultSquad = function () {
+    if (!(SS.sync && SS.sync.on)) return S.lastSquad;
+    var ids = SS.sync.members.map(function (m) { return SS.sync.toLocal(m.id); });
+    var last = S.lastSquad.filter(function (p) { return ids.indexOf(p) !== -1; });
+    return ['you'].concat((last.length > 1 ? last : ids).filter(function (p) { return p !== 'you'; }));
+  };
   SS.newDraft = function (opts) {
     opts = opts || {};
     return {
       amountStr: opts.amountStr || '', note: opts.note || '', payerId: 'you',
-      mode: 'equal', squad: (opts.squad || S.lastSquad).slice(),
+      mode: 'equal', squad: (opts.squad || SS.defaultSquad()).slice(),
       exact: null, edited: {}, exactStr: {}, pct: null, locked: {},
       focus: null, kp: { target: 'amount' }, due: 'none', editTabId: null, search: ''
     };
@@ -285,7 +293,7 @@ var SS = SS || {};
   SS.createTabFromDraft = function (d) {
     var total = SS.draftTotal(d);
     var shares = SS.draftShares(d);
-    var id = 't_' + (S.counter++);
+    var id = SS.sync && SS.sync.on ? 't_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) : 't_' + (S.counter++);
     var status = {}, codes = {};
     d.squad.forEach(function (pid) {
       if (pid === d.payerId) return;
@@ -299,6 +307,7 @@ var SS = SS || {};
     });
     S.tabs.unshift(tab);
     S.lastSquad = d.squad.slice();
+    if (SS.sync && SS.sync.on) { tab.createdBy = 'you'; SS.sync.create(tab); }
     return tab;
   };
   SS.updateTabFromDraft = function (tab, d) {
@@ -316,6 +325,7 @@ var SS = SS || {};
     tab.title = (d.note || '').trim() || tab.title;
     tab.note = tab.title;
     tab.due = SS.dueTs(d.due);
+    if (SS.sync && SS.sync.on) SS.sync.update(tab);
   };
   SS.draftFromTab = function (tab) {
     var d = SS.newDraft({ squad: Object.keys(tab.shares) });
@@ -338,7 +348,7 @@ var SS = SS || {};
     else if (st === 'claimed') step = 'claimed';
     else if (st === 'paying') step = 'waiting';
     else if (tab.notReceived[pid]) step = 'not_received';
-    if (st === 'sent' && step !== 'expired') tab.status[pid] = 'seen';
+    if (st === 'sent' && step !== 'expired' && (!(SS.sync && SS.sync.on) || viewer === 'owe')) { tab.status[pid] = 'seen'; if (SS.sync && SS.sync.on) SS.sync.status(tab, pid, 'seen'); }
     S.pass = { tabId: tabId, pid: pid, viewer: viewer || 'preview', step: step };
   };
 

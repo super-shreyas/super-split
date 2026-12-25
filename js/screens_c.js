@@ -46,10 +46,10 @@ SS.screens = SS.screens || {};
     if (st === 'sent' || st === 'seen' || st === 'overdue') {
       actions = '<div class="row-actions">' + nudgeBtn(tab, pid) +
         '<button class="btn-ghost" style="min-height:40px;font-size:13px;padding:0 14px" data-a="openSettle" data-id="' + tab.id + '" data-pid="' + pid + '">Mark as paid</button>' +
-        '<button class="icon-btn" style="width:40px;height:40px;border:1px solid rgba(255,255,255,.18)" data-a="previewPass" data-id="' + tab.id + '" data-pid="' + pid + '" aria-label="Preview ' + name + '\'s Pass">' + I('eye', 18) + '</button></div>';
+        '</div>';
     } else if (st === 'paying') {
       actions = '<div class="row-actions"><span class="sm lav">Waiting for the payment to land\u2026</span>' +
-        '<button class="icon-btn" style="width:40px;height:40px;border:1px solid rgba(255,255,255,.18)" data-a="previewPass" data-id="' + tab.id + '" data-pid="' + pid + '" aria-label="Preview ' + name + '\'s Pass">' + I('eye', 18) + '</button></div>';
+        '</div>';
     }
     return '<div class="receipt-row">' + head + actions + '</div>';
   }
@@ -114,6 +114,7 @@ SS.screens = SS.screens || {};
       else if (sh.type === 'due') body = dueSheet();
       else if (sh.type === 'profile') body = profileSheet();
       else if (sh.type === 'payapp') body = payAppSheet();
+      else if (sh.type === 'install') body = installSheet();
       return '<div class="scrim" data-a="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + body + '</div>';
     }
   };
@@ -178,19 +179,28 @@ SS.screens = SS.screens || {};
       '<button class="btn-link" style="align-self:center" data-a="closeSheet">Cancel</button>';
   }
 
+  // Add to Home Screen: iOS only installs from Safari's Share menu, so we show the steps.
+  function installSheet() {
+    var step = function (n, t) { return '<div class="option" style="cursor:default"><span class="lime" style="font-weight:700;font-size:18px;width:22px">' + n + '</span><span style="font-size:16px;font-weight:600">' + t + '</span></div>'; };
+    return '<div class="col gap12" style="align-items:center"><img src="icons/favicon-32.png" width="56" height="56" alt="" style="border-radius:14px"><h2 style="font-size:22px;line-height:28px;font-weight:700">Add super.split to your Home Screen</h2>' +
+      '<p class="lav body-md center">Opens like an app and lets you get nudges. Safari and the Home Screen app keep separate data, so sign in again once after installing.</p></div>' +
+      '<div class="col gap8">' + step(1, 'Tap <b>Share</b> in Safari\u2019s toolbar') + step(2, 'Choose <b>Add to Home Screen</b>') + step(3, 'Tap <b>Add</b>, then open super.split from your Home Screen') + '</div>' +
+      '<button class="btn-cta" data-a="closeSheet">Got it</button>';
+  }
+
   function profileSheet() {
     var iosHint = SS.pwa && SS.pwa.isIosSafari && !SS.pwa.standalone;
     var canInstall = SS.pwa && SS.pwa.canInstall;
     var install = canInstall
       ? '<button class="option" data-a="installApp">' + I('plus', 22, 'lime') + '<span class="col"><span style="font-size:16px;font-weight:600">Install app</span><span class="sub">Add super.split to your home screen</span></span></button>'
-      : iosHint ? '<div class="notice plain">' + I('info', 20) + '<span>To install: tap Share, then Add to Home Screen.</span></div>' : '';
+      : iosHint ? '<button class="option" data-a="sheet" data-s="install">' + I('plus', 22, 'lime') + '<span class="col"><span style="font-size:16px;font-weight:600">Add to Home Screen</span><span class="sub">Use it like an app</span></span></button>' : '';
     return '<div class="col gap12" style="align-items:center">' + U.avatar('you', 88, 'lime') + '<h2 style="font-size:24px;font-weight:700">' + esc(SS.userName()) + '</h2>' +
       '<span class="pill pill-count" style="gap:8px">' + I('shield', 14) + esc(S.user.vpa || 'No UPI ID') + ' \u2022 verified</span></div>' + install +
       '<div class="col gap8"><span class="sub">App icon</span><div style="display:flex;gap:8px">' + ['dark', 'lime'].map(function (v) {
         var on = (SS.icons ? SS.icons.get() : 'dark') === v;
         return '<button class="option" style="flex:1;justify-content:center' + (on ? ';border-color:var(--lime)' : '') + '" data-a="setIcon" data-v="' + v + '"><img src="icons/' + (v === 'lime' ? 'lime/' : '') + 'favicon-32.png" width="32" height="32" alt="" style="border-radius:8px"><span style="font-size:16px;font-weight:600;text-transform:capitalize">' + v + '</span></button>';
       }).join('') + '</div><button class="option" data-a="toggleFlag" data-f="reducedMotion">' + I('sliders', 22, 'lav') + '<span class="col"><span style="font-size:16px;font-weight:600">Reduce motion</span><span class="sub">' + (S.flags.reducedMotion ? 'On' : 'Off') + '</span></span></button>' +
-      '<button class="option" data-a="resetDemo">' + I('refresh', 22, 'lav') + '<span class="col"><span style="font-size:16px;font-weight:600">Reset demo data</span><span class="sub">Brings back the Third Wave Coffee example</span></span></button>' +
+      (SS.sync.on ? '<div class="option">' + I('people', 22, 'lime') + '<span class="col"><span style="font-size:16px;font-weight:600">' + esc(S.house ? S.house.name : 'Your flat') + '</span><span class="sub">House code ' + esc(S.house ? S.house.code : '') + ' \u2022 ' + SS.sync.members.length + ' people</span></span></div><button class="option" data-a="inviteShare">' + I('userplus', 22, 'lav') + '<span style="font-size:16px;font-weight:600">Invite a flatmate</span></button>' : '') +
       '<button class="option" data-a="logout">' + I('logout', 22, 'lav') + '<span style="font-size:16px;font-weight:600">Log out</span></button></div>' +
       '<button class="btn-link" style="align-self:center" data-a="closeSheet">Close</button>';
   }

@@ -59,11 +59,11 @@ SS.shell = function (o) {
       var st = ob.upiStatus, status = '';
       if (st === 'invalid') status = '<div class="notice amber">' + I('alert', 20) + "<span>That UPI ID doesn't look right. Try name@bank.</span></div>";
       else if (st === 'verifying') status = '<div class="notice plain"><span class="spinner" style="width:20px;height:20px;border-width:3px"></span><span>Checking the name on this UPI ID\u2026</span></div>';
-      else if (st === 'verified') status = '<div class="notice lime">' + I('shield', 20) + '<span><b>' + esc(ob.name) + ' (demo)</b> \u00B7 verified name<br><span style="opacity:.8">Friends will see this before they pay you.</span></span></div>';
+      else if (st === 'verified') status = '<div class="notice lime">' + I('shield', 20) + '<span><b>' + esc(ob.name) + '</b> \u00B7 verified name<br><span style="opacity:.8">Friends will see this before they pay you.</span></span></div>';
       body = '<div class="col gap16"><h1 style="font-size:28px;line-height:34px;letter-spacing:-.4px;font-weight:700">Where should friends pay you?</h1>' +
         '<p class="lav body-md">Add the UPI ID where your friends will send money.</p>' +
         '<input id="ob-upi" class="note-input" style="text-align:left" autocapitalize="off" autocomplete="off" spellcheck="false" value="' + esc(ob.upi) + '" placeholder="yourname@bank" aria-label="UPI ID" data-input="obUpi"' + (st === 'verifying' || st === 'verified' ? ' readonly' : '') + '>' +
-        (st === 'verified' ? '' : '<button class="btn-ghost" style="align-self:flex-start" data-a="obDemoUpi">Use demo ID</button>') + status + '</div>';
+        '' + status + '</div>';
       cta = st === 'verified'
         ? '<button class="btn-cta" data-a="obFinish">Finish ' + I('check', 20) + '</button>'
         : '<button class="btn-cta" data-a="obVerify"' + (!ob.upi.trim() || st === 'verifying' ? ' disabled' : '') + '>Verify</button>';
@@ -172,7 +172,7 @@ SS.shell = function (o) {
     var main = '<div class="home-top">' + U.wordmark() + '<button class="profile-btn" data-a="sheet" data-s="profile" aria-label="Open profile">' + U.avatar('you', 48, 'lime') + '</button></div>' + U.installHint() +
       hero + card +
       '<button class="btn-cta" style="margin-top:auto" data-a="newSplit">' + I('plus', 20) + (clear ? ' Split something new' : ' Start your first split') + '</button>' +
-      (clear || S.demo ? '' : '<button class="btn-link" style="align-self:center" data-a="scenario" data-n="owed">Load demo splits</button>');
+      '';
     return SS.shell({ main: main, dock: 'home' });
   };
 

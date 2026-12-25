@@ -1,0 +1,133 @@
+// Two phones, one server: the client sync layer against the real service code (in-memory store, fake fetch).
+const test = require('node:test'), assert = require('node:assert');
+const load = require('./harness');
+const { memoryStore } = require('../lib/db'), svc = require('../lib/service');
+
+const tick = async (n = 12) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
+function net(store) {
+  let down = false;
+  const f = async (path, o) => {
+    if (down) throw new TypeError('network');
+    const [p, q] = path.split('?'); const body = o.body ? JSON.parse(o.body) : {}; const tok = String((o.headers || {}).Authorization || '').replace('Bearer ', '');
+    let out, status = 200;
+    try { out = p === '/api/join' ? await svc.join(store, body, '9.9.9.9') : p === '/api/state' ? await svc.state(store, tok, q ? q.split('=')[1] : undefined) : await svc.op(store, tok, body); }
+    catch (e) { status = e.status || 500; out = { error: e.message, code: e.code }; }
+    return { ok: status < 400, status, json: async () => JSON.parse(JSON.stringify(out)) };
+  };
+  f.setDown = (v) => { down = v; };
+  return f;
+}
+async function phone(store, form) {
+  const f = net(store), h = load({ fetch: f }), { SS } = h; SS.sync.__store = store;
+  SS.state.joinForm = { err: '', busy: false, ...form };
+  SS.state.route = { name: 'join', params: {} };
+  SS.act.joinSubmit(); await tick();
+  return { ...h, f, S: SS.state, poll: async () => { await SS.sync.poll(true); await tick(); } };
+}
+async function flat() {
+  const st = memoryStore();
+  const a = await phone(st, { mode: 'create', houseName: 'Flat', name: 'Shreyas', pin: '1234', vpa: 'shreyas@okhdfcbank' });
+  const code = a.S.house.code;
+  const u = await phone(st, { mode: 'join', house: code, name: 'Utsav', pin: '1111', vpa: 'utsav@okicici' });
+  await a.poll();
+  return { st, a, u, code };
+}
+const newSplit = (p, amount, note) => { const { SS, S } = p; SS.act.newSplit(); S.draft.amountStr = amount; S.draft.note = note; SS.act.createSplit(); };
+
+test('join screen validates before calling the server; bad PIN shows a message', async () => {
+  const st = memoryStore(), p = await phone(st, { mode: 'create', houseName: 'F', name: 'A', pin: '12', vpa: 'bad' });
+  assert.ok(p.S.joinForm.err && !p.SS.sync.on);
+  const ok = await phone(st, { mode: 'create', houseName: 'F', name: 'Asha', pin: '1234', vpa: 'asha@okaxis' });
+  assert.ok(ok.SS.sync.on && ok.S.route.name === 'home' && /^[A-Z0-9]{6}$/.test(ok.S.house.code));
+  const wrong = await phone(st, { mode: 'join', house: ok.S.house.code, name: 'Asha', pin: '9999', vpa: 'asha@okaxis' });
+  assert.strictEqual(wrong.S.joinForm.err, 'Wrong PIN for that name.'); assert.ok(!wrong.SS.sync.on);
+  const nohouse = await phone(st, { mode: 'join', house: 'ZZZZZZ', name: 'Bob', pin: '1234', vpa: 'bob@okaxis' });
+  assert.ok(/not found/i.test(nohouse.S.joinForm.err));
+});
+test('flatmates appear as friends; new split defaults to the whole flat', async () => {
+  const { a, u } = await flat();
+  assert.deepEqual(a.SS.sync.members.map((m) => m.name).sort(), ['Shreyas', 'Utsav']);
+  a.SS.act.newSplit(); assert.strictEqual(a.S.draft.squad.length, 2); assert.strictEqual(a.S.draft.squad[0], 'you');
+  assert.ok(a.SS.screens.friends !== undefined);
+});
+test('LIVE: a split created on one phone shows up on the other, and the money loop closes', async () => {
+  const { a, u } = await flat(), M = a.SS.money;
+  newSplit(a, '600', 'Chai'); await tick(30);
+  const mine = a.S.tabs[0]; assert.strictEqual(mine.totalPaise, 60000); assert.strictEqual(mine.payerId, 'you');
+  assert.deepEqual(Object.values(mine.shares).sort(), [30000, 30000]);
+  await u.poll();
+  const theirs = u.S.tabs[0]; assert.ok(theirs, 'Utsav sees the bill'); assert.strictEqual(theirs.payerId !== 'you', true); assert.strictEqual(theirs.shares.you, 30000); assert.ok(theirs.remote);
+  assert.ok(u.SS.oweTabs().length === 1 && u.SS.nameOf(theirs.payerId) === 'Shreyas');
+  assert.ok(/ sent you /.test(String((u.S.toast || {}).text)), 'toast on new bill');
+  // Utsav opens the pass and pays through a UPI app
+  u.SS.act.openOwe({ id: theirs.id }); await tick();
+  u.SS.act.payStart(); assert.strictEqual(u.S.sheet.type, 'payapp');
+  u.SS.act.payOpened(); await tick(30); assert.strictEqual(u.S.tabs[0].status.you, 'paying');
+  await a.poll(); assert.strictEqual(a.S.tabs[0].status[Object.keys(a.S.tabs[0].status)[0]], 'paying');
+  u.SS.act.friendClaim(); await tick(30);
+  await a.poll(); const pid = Object.keys(a.S.tabs[0].status)[0];
+  assert.strictEqual(a.S.tabs[0].status[pid], 'claimed'); assert.ok(/says they paid/.test(a.S.toast.text));
+  // not received, then re-claim, then confirm
+  a.SS.act.notReceived({ id: a.S.tabs[0].id, pid }); await tick(30);
+  await u.poll(); assert.strictEqual(u.S.tabs[0].status.you, 'seen'); assert.ok(u.S.tabs[0].notReceived.you);
+  u.SS.act.openOwe({ id: u.S.tabs[0].id }); u.SS.act.payStart(); u.SS.act.payOpened(); u.SS.act.friendClaim(); await tick(40);
+  a.SS.act.confirmReceived({ id: a.S.tabs[0].id, pid }); await tick(40);
+  assert.ok(M.isSettled(a.S.tabs[0]) && a.S.tabs[0].settledAt);
+  await u.poll(); assert.ok(M.PAID[u.S.tabs[0].status.you]); assert.ok(/confirmed your payment/.test(u.S.toast.text));
+});
+test('server rules reach the UI: friend cannot confirm their own payment; locked bill cannot be deleted', async () => {
+  const { a, u } = await flat();
+  newSplit(a, '100', 'Snacks'); await tick(30); await u.poll();
+  const t = u.S.tabs[0]; u.SS.setStatus(t, 'you', 'paid', 'creator'); await tick(30);
+  await u.poll(); assert.strictEqual(u.S.tabs[0].status.you, 'sent', 'server refused; client resynced');
+  await a.poll(); const mine = a.S.tabs[0], pid = Object.keys(mine.status)[0];
+  a.SS.act.confirmReceived({ id: mine.id, pid }); await tick(30);
+  a.SS.act.deleteDo({ id: mine.id }); await tick(30); await a.poll();
+  assert.strictEqual(a.S.tabs.length, 1, 'delete refused after payment and bill restored');
+});
+test('nudge: server enforces the rules and the friend is told', async () => {
+  const { a, u } = await flat();
+  newSplit(a, '300', 'Gas'); await tick(30); await u.poll();
+  let mine = a.S.tabs[0]; const pid = Object.keys(mine.status)[0];
+  assert.strictEqual(a.SS.nudgeInfo(mine, pid).reason, 'soon', 'client mirrors the 1h rule');
+  a.SS.doNudge(mine, pid); await tick(30);               // forced past the client check: the server must refuse it
+  await a.poll(); mine = a.S.tabs[0];
+  assert.ok(!mine.nudges[pid] || mine.nudges[pid].count === 0, 'server refused nudge inside the first hour');
+  const raw = JSON.parse(await st0(a, mine.id)); raw.sharedAt -= 2 * 3600000; await put(a, mine.id, raw);
+  a.SS.doNudge(mine, pid); await tick(30); await u.poll();
+  assert.strictEqual(u.S.tabs[0].nudges.you.count, 1); assert.ok(/nudged you/.test(u.S.toast.text));
+});
+const st0 = async (p, id) => p.SS.sync.__store.get('t:' + id), put = async (p, id, o) => p.SS.sync.__store.set('t:' + id, JSON.stringify(o));
+test('offline: actions queue and flush when the network returns; no duplicate bills', async () => {
+  const { a, u } = await flat();
+  a.f.setDown(true); newSplit(a, '250', 'Dinner'); await tick(30);
+  assert.strictEqual(a.S.tabs.length, 1, 'visible locally'); assert.ok(a.SS.sync.queue.length >= 1);
+  a.f.setDown(false); await a.poll(); await a.poll(); await tick();
+  assert.strictEqual(a.SS.sync.queue.length, 0); assert.strictEqual(a.S.tabs.length, 1);
+  await u.poll(); assert.strictEqual(u.S.tabs.length, 1);
+});
+test('session survives reload; logout clears it', async () => {
+  const { a, st } = await flat();
+  assert.ok(a.store['super.split.session']);
+  const again = load({ fetch: net(st) }); Object.assign(again.store, a.store); assert.ok(again.SS.sync.loadSession()); assert.strictEqual(again.SS.sync.session.uid, a.SS.sync.session.uid);
+  a.SS.act.syncLogout(); assert.ok(!a.store['super.split.session'] && a.S.route.name === 'join' && a.S.tabs.length === 0 && !a.SS.sync.on);
+});
+test('revoked or expired token: next poll lands on the sign-in screen', async () => {
+  const { a, st } = await flat();
+  await st.del('tok:' + a.SS.sync.session.token);
+  await a.SS.sync.poll(true); await tick();
+  assert.strictEqual(a.S.route.name, 'join'); assert.ok(!a.SS.sync.on); assert.ok(!a.store['super.split.session']);
+});
+
+test('join screen renders and every control has a handler', async () => {
+  const p = await phone(memoryStore(), { mode: 'join', house: '', name: '', pin: '', vpa: '' });
+  for (const mode of ['join', 'create']) {
+    p.S.joinForm.mode = mode; const html = p.SS.screens.join();
+    for (const m of html.matchAll(/data-a="([^"]+)"/g)) assert.ok(p.SS.act[m[1]], m[1]);
+    for (const m of html.matchAll(/data-input="([^"]+)"/g)) assert.ok(p.SS.input[m[1]], m[1]);
+    assert.ok(!/undefined|NaN/.test(html));
+  }
+});
+test('house invite link prefills the join form', () => {
+  const { SS } = load(); assert.strictEqual(SS.link.houseFromHash('#/j/abc234'), 'ABC234'); assert.strictEqual(SS.link.houseFromHash('#/j/ab'), null);
+});

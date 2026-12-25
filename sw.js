@@ -1,8 +1,8 @@
 /* super.split service worker. Bump VERSION on every release. */
-const VERSION = 'v3';
+const VERSION = 'v5';
 const CACHE = 'super-split-' + VERSION;
 const SHELL = ['./', 'index.html', 'offline.html', 'manifest.webmanifest', 'manifest-lime.webmanifest', 'css/app.css',
-  'js/money.js', 'js/assets.js', 'js/icons.js', 'js/avatars.js', 'js/store.js', 'js/links.js', 'js/ui.js', 'js/screens_a.js', 'js/screens_b.js',
+  'js/money.js', 'js/assets.js', 'js/icons.js', 'js/avatars.js', 'js/store.js', 'js/links.js', 'js/sync.js', 'js/screens_e.js', 'js/ui.js', 'js/screens_a.js', 'js/screens_b.js',
   'js/screens_c.js', 'js/screens_d.js', 'js/actions.js', 'js/app.js', 'js/tools.js', 'js/pwa.js',
   'assets/mascot.webp', 'assets/you.jpg', 'assets/karan.jpg', 'assets/priya.jpg',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon-180.png', 'icons/favicon-32.png',
@@ -21,6 +21,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.pathname.startsWith('/api/')) return;       // never cache live data
   if (req.mode === 'navigate') {            // network-first for pages, cached shell offline
     e.respondWith(fetch(req).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put('index.html', cp)); return r; })
       .catch(() => caches.match('index.html').then(r => r || caches.match('offline.html'))));

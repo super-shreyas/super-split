@@ -141,6 +141,7 @@ var SS = SS || {};
         var data = el.dataset; setTimeout(function () { fn(data, el); SS.touch(); }, 350); return;
       }
       fn(el.dataset, el);
+      if (SS.sync.on) SS.sync.kick();
       SS.touch();
     });
     document.addEventListener('keydown', function (e) {
@@ -153,8 +154,10 @@ var SS = SS || {};
       var t = e.target;
       var name = t.getAttribute && t.getAttribute('data-input');
       if (name && SS.input[name]) {
-        SS.input[name](t.value);
-        if (name === 'search' || name === 'obName' || name === 'obUpi') SS.render();
+        var clean = SS.input[name](t.value, t);
+        // Handlers may return a sanitised value; write it back without a re-render so the caret and keyboard stay put.
+        if (typeof clean === 'string' && clean !== t.value) t.value = clean;
+        if (name === 'search' || name === 'obName' || name === 'obUpi' || name === 'amt' || name === 'exactAmt') SS.render();
         else SS.save();
       } else if (t.getAttribute && t.getAttribute('data-range')) {
         SS.input.range(t.getAttribute('data-range'), t.value);
@@ -162,38 +165,54 @@ var SS = SS || {};
       }
     });
     document.addEventListener('focusin', function (e) {
-      // Typing a note: swap the on-screen keypad for the phone keyboard without re-rendering.
-      if (e.target.id === 'note' && S.draft && S.draft.kp) {
-        S.draft.kp = null;
-        var kp = document.querySelector('.keypad-dock'); if (kp && kp.parentNode) kp.parentNode.removeChild(kp);
-        var bar = document.querySelector('.cta-bar[hidden]'); if (bar) bar.removeAttribute('hidden');
-        var card = document.querySelector('.input-card.focused'); if (card) card.classList.remove('focused');
-      }
+      var el = e.target;
+      if (!el || el.tagName !== 'INPUT') return;
+      if (el.getAttribute('data-input') === 'exactAmt' && S.draft) S.draft.focus = el.getAttribute('data-pid');
+      // Keep the focused field clear of the keyboard.
+      setTimeout(function () { if (document.activeElement === el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300);
     });
+    // Enter closes the keyboard so the primary button is visible (enterkeyhint="done" labels the key).
+    document.addEventListener('keydown', function (e) {
+      var el = e.target;
+      if (e.key !== 'Enter' || !el || el.tagName !== 'INPUT' || el.type === 'range') return;
+      e.preventDefault(); el.blur();
+      var cta = document.querySelector('.cta-bar .btn-cta:not([disabled])');
+      if (cta && cta.scrollIntoView) cta.scrollIntoView({ block: 'nearest' });
+    });
+    // iOS does not resize the layout when the keyboard opens: fit the app to the visual viewport so the CTA stays above it.
+    if (window.visualViewport && window.matchMedia && matchMedia('(max-width:520px)').matches) {
+      var dev = document.getElementById('device'), vv = window.visualViewport;
+      var fit = function () {
+        var kb = window.innerHeight - vv.height > 120;
+        dev.style.height = kb ? vv.height + 'px' : '';
+        dev.style.transform = kb && vv.offsetTop ? 'translateY(' + vv.offsetTop + 'px)' : '';
+      };
+      vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+    }
     window.addEventListener('online', function () { S.flags.offline = false; SS.touch(); });
     window.addEventListener('offline', function () { S.flags.offline = true; SS.touch(); });
   }
 
-  // Open a Pass link (#/p/<payload>) straight to the pay screen. Works before onboarding.
+  // House invite link (#/j/ABC234): prefill the join form.
   function openFromHash() {
-    var p = SS.link.fromHash(location.hash);
     if (!location.hash) return;
+    var house = SS.link.houseFromHash(location.hash);
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
-    if (!p) { SS.toast('That link looks broken. Ask for a new one.', 'warn'); return; }
-    var tab = SS.link.importPass(p);
-    S.user.onboarded = S.user.onboarded || false;
-    S.stack = []; S.route = { name: 'home', params: {} };
-    SS.openPass(tab.id, 'you', 'owe');
-    S.route = { name: 'pass', params: {} };
-    SS.save();
+    if (!house) return;
+    if (SS.sync.on) { SS.toast("You're already in a house."); return; }
+    S.joinForm.mode = 'join'; S.joinForm.house = house; S.route = { name: 'splash', params: {} };
   }
 
   SS.init = function () {
+    var synced = SS.sync.loadSession();
     var loaded = SS.load();
-    if (!loaded) SS.loadScenario('fresh');
+    if (!loaded) { if (synced) { S.tabs = []; S.route = { name: 'splash', params: {} }; } else SS.loadScenario('fresh'); }
     else { S.route = { name: 'splash', params: {} }; S.stack = []; }
+    if (synced) { S.demo = false; S.user.onboarded = true; }
+    else if (!loaded) S.user.onboarded = false;
     try { if (/[?&]tools=1\b/.test(location.search)) document.body.classList.add('tools-on'); } catch (e) { }
     openFromHash();
+    if (synced) SS.sync.start();
     window.addEventListener('hashchange', function () { openFromHash(); SS.touch(); });
     if (typeof navigator !== 'undefined' && navigator.onLine === false) S.flags.offline = true;
     bindEvents();

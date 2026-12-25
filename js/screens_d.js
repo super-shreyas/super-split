@@ -44,8 +44,7 @@ SS.screens = SS.screens || {};
     var tab = ps && SS.tabById(ps.tabId);
     if (!tab) return SS.screens.errorState({ kind: 'missing' });
     var pid = ps.pid, step = ps.step, share = tab.shares[pid], cname = esc(creatorOf(tab));
-    var top = ps.viewer === 'preview'
-      ? '<div class="preview-ribbon"><span>Friend view \u2022 preview</span><button data-a="exitPass">Exit preview</button></div>' : '';
+    var top = '';
     var main = ps.viewer === 'preview' ? '<div class="row between"><span class="wordmark">super.split<i class="wm-dot"></i></span><span class="pass-code">PASS ' + esc(tab.passCodes[pid]) + '</span></div>'
       : U.topbar('Pay ' + creatorOf(tab));
     var body = '', cta = '';
@@ -64,11 +63,11 @@ SS.screens = SS.screens || {};
         '<p class="lav body-md">Finished paying? Tell us and we\'ll let ' + cname + ' know.</p></div>';
       cta = U.ctaBar('<button class="btn-cta" data-a="friendClaim">' + I('check', 20) + " I've paid</button>" +
         '<button class="btn-ghost" data-a="friendFailed">It didn\'t go through</button>' +
-        (tab.remote ? '' : '<button class="btn-link" style="font-size:12px;opacity:.7" data-a="simCallback">Demo: simulate bank confirmation \u2713</button>'));
+        (tab.remote || SS.sync.on ? '' : '<button class="btn-link" style="font-size:12px;opacity:.7" data-a="simCallback">Demo: simulate bank confirmation \u2713</button>'));
     } else if (step === 'claimed') {
       body = passCard(tab, pid, true) + center(I('hourglass', 40, 'amber-t'), 'Thanks. We told ' + cname + " you've paid.", 'Waiting for ' + cname + ' to confirm. You can close this page.',
         '<span class="pill pill-claimed">CLAIMED \u00B7 WAITING FOR ' + cname.toUpperCase() + '</span>');
-      cta = U.ctaBar((tab.remote ? '<button class="btn-cta" data-a="tellPaid">' + I('chat', 20) + ' Tell ' + cname + ' you paid</button>' : '<button class="btn-link" style="font-size:12px;opacity:.7" data-a="simCallback">Demo: simulate bank confirmation \u2713</button>') +
+      cta = U.ctaBar((tab.remote && !SS.sync.on ? '<button class="btn-cta" data-a="tellPaid">' + I('chat', 20) + ' Tell ' + cname + ' you paid</button>' : (SS.sync.on ? '' : '<button class="btn-link" style="font-size:12px;opacity:.7" data-a="simCallback">Demo: simulate bank confirmation \u2713</button>')) +
         (ps.viewer === 'preview' ? '<button class="btn-ghost" data-a="exitPass">Back to ' + cname + "'s app</button>" : '<button class="btn-ghost" data-a="' + (tab.remote ? 'goHome' : 'exitPass') + '">' + (tab.remote ? 'Done' : 'Back') + '</button>'));
     } else if (step === 'paid') {
       var conf = '';
@@ -83,7 +82,7 @@ SS.screens = SS.screens || {};
       body = passCard(tab, pid, true) + '<div class="notice plain">' + I('heart', 20) + '<span>' + cname + ' waived your share. Nothing to pay.</span></div>';
       cta = U.ctaBar('<button class="btn-cta" data-a="passDone">Done</button>');
     } else if (step === 'expired') {
-      body = center(U.mascot('small'), 'This request has expired', 'Ask ' + cname + ' for a new one.', '<button class="btn-ghost" data-a="toast" data-t="Nudged ' + cname + ' (demo)">Ask ' + cname + ' to resend</button>');
+      body = center(U.mascot('small'), 'This request has expired', 'Ask ' + cname + ' for a new one.', '<button class="btn-ghost" data-a="toast" data-t="Ask ' + cname + ' to resend it">Ask ' + cname + ' to resend</button>');
     } else if (step === 'offline') {
       body = passCard(tab, pid, true) + center(I('wifioff', 40, 'amber-t'), "You're offline", 'Reconnect to pay ' + amt + '. Your Pass will wait.');
       cta = U.ctaBar('<button class="btn-cta" data-a="passRetry">Try again</button>');
@@ -100,7 +99,7 @@ SS.screens = SS.screens || {};
 
   // ---------- post-pay (friend side) ----------
   SS.screens.postpay = function () {
-    var top = '<div class="preview-ribbon"><span>Friend view \u2022 preview</span><button data-a="exitPass">Exit preview</button></div>';
+    var top = '';
     var main = '<div style="position:relative;height:220px;overflow:hidden;margin:0 -20px"><div class="mascot-glow" style="right:-20px;top:20px;width:260px;height:220px"></div>' +
       '<img class="mascot" style="position:absolute;right:-8px;top:0;width:190px" src="' + SS.assets.mascot + '" alt=""></div>' +
       '<div class="col gap12"><span class="stamp stamp-paid stamp-big" style="align-self:flex-start">PAID \u2713</span>' +

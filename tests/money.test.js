@@ -155,3 +155,10 @@ test('claimed is not collected', () => {
   assert.strictEqual(M.tabTotals(tab).collected, 0);
   assert.strictEqual(M.isSettled(tab), false);
 });
+
+test('sanitizeAmount: native-keyboard input is cleaned, capped, 2dp', () => {
+  assert.strictEqual(M.sanitizeAmount('₹1,200.505'), '1200.50');
+  assert.strictEqual(M.sanitizeAmount('abc'), '');
+  assert.strictEqual(M.sanitizeAmount('1,200'), '1200');
+  assert.strictEqual(M.sanitizeAmount('99999999'), '99999');
+});
