@@ -34,7 +34,7 @@ var SS = SS || {};
     if (newMain && !changed) newMain.scrollTop = scroll;
     if (fid) {
       var again = document.getElementById(fid);
-      if (again) { again.focus(); if (sel && again.setSelectionRange) { try { again.setSelectionRange(sel[0], sel[1]); } catch (e) { } } }
+      if (again) { SS._restoring = true; again.focus(); SS._restoring = false; if (sel && again.setSelectionRange) { try { again.setSelectionRange(sel[0], sel[1]); } catch (e) { } } }
     }
     bindSlides();
     bindTilt();
@@ -168,6 +168,8 @@ var SS = SS || {};
       var el = e.target;
       if (!el || el.tagName !== 'INPUT') return;
       if (el.getAttribute('data-input') === 'exactAmt' && S.draft) S.draft.focus = el.getAttribute('data-pid');
+      // Amount fields: select the whole value on tap so Backspace clears it and typing replaces it.
+      if (!SS._restoring && (el.id === 'amt' || el.getAttribute('data-input') === 'exactAmt')) setTimeout(function () { try { el.setSelectionRange(0, el.value.length); } catch (e) { } }, 0);
       // Keep the focused field clear of the keyboard.
       setTimeout(function () { if (document.activeElement === el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300);
     });
@@ -199,11 +201,14 @@ var SS = SS || {};
     var house = SS.link.houseFromHash(location.hash);
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { }
     if (!house) return;
-    if (SS.sync.on) { SS.toast("You're already in a house."); return; }
+    if (SS.sync.on) { SS.toast("You're already in a group."); return; }
     S.joinForm.mode = 'join'; S.joinForm.house = house; S.route = { name: 'splash', params: {} };
   }
 
   SS.init = function () {
+    // iOS Safari ignores user-scalable=no: block pinch gestures explicitly.
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (g) { document.addEventListener(g, function (e) { e.preventDefault(); }); });
+    document.addEventListener('touchmove', function (e) { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
     var synced = SS.sync.loadSession();
     var loaded = SS.load();
     if (!loaded) { if (synced) { S.tabs = []; S.route = { name: 'splash', params: {} }; } else SS.loadScenario('fresh'); }

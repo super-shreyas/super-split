@@ -7,6 +7,8 @@
   --mono: 'Spline Sans Mono', ui-monospace, monospace;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+.main, .sheet { overscroll-behavior: contain; }
 html, body { height: 100%; background: #09090D; color: #fff; font-family: var(--ui); }
 body { display: flex; align-items: center; justify-content: center; gap: 28px; overflow: hidden; -webkit-font-smoothing: antialiased; }
 button { font-family: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
@@ -369,3 +371,12 @@ button, [role="button"], a, .slide-thumb { touch-action: manipulation; -webkit-t
 a.option { color: inherit; text-decoration: none; }
 .main, .sheet { -webkit-overflow-scrolling: touch; }
 @media (max-width: 520px) { #device { height: 100dvh; } }
+
+/* UPI ID field: the ID and the chosen bank suffix read as one value; chips and toggle stay secondary. */
+.vpa-box { display: flex; align-items: center; height: 56px; border-radius: 99px; padding: 0 20px; background: rgba(9,9,13,.46); border: 1px solid rgba(255,255,255,.22); }
+.vpa-box:focus-within { border-color: var(--lime); }
+.vpa-box input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #fff; font: inherit; font-size: 18px; font-weight: 600; }
+.vpa-box input::placeholder { color: var(--lav); font-weight: 400; opacity: .7; }
+.vpa-suf { flex: none; font-size: 18px; font-weight: 600; color: var(--lime); }
+.handle-chip { min-height: 36px; padding: 0 12px; border-radius: 99px; font-size: 14px; color: var(--lav); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
+.handle-chip.on { color: #09090D; background: var(--lime); border-color: var(--lime); font-weight: 600; }

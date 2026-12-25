@@ -98,10 +98,15 @@ SS.screens = SS.screens || {};
     else main += percentBody(d, total);
 
     var label = chk.ok ? (d.editTabId ? 'Save changes' : 'Split ' + M.fmt(total)) : chk.reason;
-    var cta = U.ctaBar('<button class="btn-cta"' + (chk.ok ? ' data-a="createSplit"' : ' disabled') + '>' + esc(label) + '</button>');
+    var needAmt = !chk.ok && total <= 0;
+    var cta = U.ctaBar('<button class="btn-cta"' + (chk.ok ? ' data-a="createSplit"' : needAmt ? ' data-a="focusAmt"' : ' disabled') + '>' + esc(label) + '</button>');
     return SS.shell({ main: main, cta: cta });
   };
-  SS.onEnter.newSplit = function () { };
+  // Opening a new split goes straight to the amount with the keyboard up (the tap that opened it is the user gesture iOS needs).
+  SS.onEnter.newSplit = function () {
+    var d = S.draft, el = typeof document !== 'undefined' && document.getElementById('amt');
+    if (el && d && !d.editTabId && !d.amountStr) el.focus();
+  };
 
   // ---------- add friends ----------
   SS.screens.friends = function () {
@@ -112,8 +117,8 @@ SS.screens = SS.screens || {};
     var contacts = S.flags.contactsDenied ? list.filter(function (p) { return /^g\d+$/.test(p); }) : list;
     contacts = contacts.filter(function (p) { return !q || SS.nameOf(p).toLowerCase().indexOf(q) !== -1; });
     var sel = d.squad.filter(function (p) { return p !== 'you'; });
-    var main = U.topbar('Add flatmates') +
-      '<div class="search-shell">' + I('search', 20, 'lav') + '<input id="friend-search" class="search-input" placeholder="Search flatmates" value="' + esc(d.search) + '" data-input="search" aria-label="Search contacts"></div>';
+    var main = U.topbar('Add friends') +
+      '<div class="search-shell">' + I('search', 20, 'lav') + '<input id="friend-search" class="search-input" placeholder="Search friends" value="' + esc(d.search) + '" data-input="search" aria-label="Search contacts"></div>';
     if (S.flags.contactsDenied) main += '<div class="notice amber">' + I('alert', 20) + '<span>Contacts are off, so only friends you add by number show here. <button class="btn-link" style="min-height:0;padding:0" data-a="toast" data-t="Open Settings to allow contacts">Open settings</button></span></div>';
     if (sel.length) {
       main += '<div class="squad">' + sel.map(function (p) {
@@ -124,9 +129,9 @@ SS.screens = SS.screens || {};
       var on = d.squad.indexOf(p) !== -1;
       return '<button class="contact-row' + (on ? ' on' : '') + '" data-a="toggleFriend" data-pid="' + p + '">' + U.avatar(p, 44, on ? 'lime' : 'purple') +
         '<span class="grow" style="font-size:16px;font-weight:600">' + esc(SS.nameOf(p)) + '</span><span class="check' + (on ? ' on' : '') + '">' + I('check', 16) + '</span></button>';
-    }).join('') : '<p class="lav body-md center" style="padding:16px">No one else has joined yet. Invite a flatmate below.</p>') + '</div>';
-    if (syncOn) main += '<div class="col gap8"><h2 class="label-up">Flatmate missing?</h2><button class="btn-ghost" data-a="inviteShare">' + I('userplus', 18) + 'Invite with house code ' + esc(S.house ? S.house.code : '') + '</button></div>';
-    else main += '<div class="col gap8"><h2 class="label-up">Add a flatmate</h2><div class="row gap8"><input id="guest-num" class="note-input" style="text-align:left;flex:1" maxlength="20" autocapitalize="words" autocomplete="off" value="' + esc(d.guestNum || '') + '" placeholder="Name" data-input="guest" aria-label="Flatmate name">' +
+    }).join('') : '<p class="lav body-md center" style="padding:16px">No one else is in this group yet. Invite a friend below.</p>') + '</div>';
+    if (syncOn) main += '<div class="col gap8"><h2 class="label-up">Someone missing?</h2><button class="btn-ghost" data-a="inviteShare">' + I('userplus', 18) + 'Invite to ' + esc(S.house ? S.house.name : 'your group') + '</button></div>';
+    else main += '<div class="col gap8"><h2 class="label-up">Add a friend</h2><div class="row gap8"><input id="guest-num" class="note-input" style="text-align:left;flex:1" maxlength="20" autocapitalize="words" autocomplete="off" value="' + esc(d.guestNum || '') + '" placeholder="Name" data-input="guest" aria-label="Flatmate name">' +
       '<button class="btn-ghost" data-a="addGuest">' + I('userplus', 18) + 'Add</button></div><p class="lav sm">They get a link to pay you. No app or contact access needed. Saved for next time.</p></div>';
     var cta = U.ctaBar('<button class="btn-cta" data-a="back">Done \u2022 ' + sel.length + ' selected</button>');
     return SS.shell({ main: main, cta: cta });
@@ -140,8 +145,9 @@ SS.screens = SS.screens || {};
     var sel = S.shareSel && friends.indexOf(S.shareSel) !== -1 ? S.shareSel : friends[0];
     var link = SS.passLink(tab, sel), short = SS.shortLink(tab, sel);
     var msg = esc(SS.shareMessage(tab, sel)).replace(esc(link), '<span class="link">' + esc(short) + '</span>');
-    var main = U.topbar('Send the requests') +
-      '<p class="lav body-md" style="margin-top:-4px">Each friend gets their own Pass link. Tap a friend to see their request.</p>' +
+    var main = U.topbar('Split created') +
+      '<div class="notice lime">' + I('check', 20) + '<span>Split created. Your friends can see their share.</span></div>' +
+      '<h2 class="label-up" style="margin-top:4px">Nudge them on WhatsApp (optional)</h2>' +
       '<div class="squad" style="gap:10px">' + friends.map(function (f) {
         return '<button class="squad-item" style="width:64px" data-a="shareSel" data-pid="' + f + '">' + U.avatar(f, 52, f === sel ? 'lime' : 'purple') + '<span class="trunc" style="max-width:64px;opacity:' + (f === sel ? 1 : .6) + '">' + esc(SS.nameOf(f)) + '</span></button>';
       }).join('') + '</div>' +
@@ -150,10 +156,10 @@ SS.screens = SS.screens || {};
       '<span class="font-dot" style="font-size:44px;line-height:1">' + U.dot(tab.shares[sel]) + '</span>' +
       '<span class="lav body-md trunc" style="max-width:100%">' + esc(tab.title) + ' \u2022 Total ' + M.fmt(tab.totalPaise) + '</span>' +
       '<span class="pass-code">PASS ' + esc(tab.passCodes[sel]) + '</span><span class="sm lime">Request for ' + esc(SS.nameOf(sel)) + '</span></button>' +
-      '<div class="col gap8"><h2 class="label-up">Message</h2><div class="wa-bubble">' + msg + '<div class="wa-time">now \u2713\u2713</div></div></div>';
-    var cta = U.ctaBar('<button class="btn-cta" data-a="shareWa" data-id="' + tab.id + '">' + I('chat', 20) + ' Send to ' + esc(SS.nameOf(sel)) + '</button>' +
-      '<div class="row" style="justify-content:center"><button class="btn-ghost" data-a="copyLink" data-id="' + tab.id + '">' + I('copy', 18) + ' Copy link</button>' +
-      '<button class="btn-link" data-a="shareSkip" data-id="' + tab.id + '">Skip for now</button></div>');
+      '<div class="col gap8"><div class="wa-bubble">' + msg + '<div class="wa-time">now \u2713\u2713</div></div></div>';
+    var cta = U.ctaBar('<button class="btn-cta" data-a="shareSkip" data-id="' + tab.id + '">View bill</button>' +
+      '<div class="row" style="justify-content:center;gap:8px"><button class="btn-ghost" data-a="shareWa" data-id="' + tab.id + '">' + I('chat', 18) + ' Message ' + esc(SS.nameOf(sel)) + '</button>' +
+      '<button class="btn-ghost" data-a="copyLink" data-id="' + tab.id + '">' + I('copy', 18) + ' Copy link</button></div>');
     return SS.shell({ main: main, cta: cta });
   };
 })();

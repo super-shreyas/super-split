@@ -125,7 +125,7 @@ SS.shell = function (o) {
     var n = SS.sync.members.length;
     return '<section class="row-card" style="padding:14px;display:flex;flex-direction:column;gap:10px"><div class="row between"><span class="col"><span class="label-up">Your group</span><span style="font-size:16px;font-weight:600">' + esc(S.house.name) + '</span></span><span class="sm lav">' + n + (n === 1 ? ' person' : ' people') + '</span></div>' +
       '<div class="row" style="gap:8px"><button class="btn-ghost" style="flex:1;min-height:40px;font-size:14px" data-a="inviteShare">' + I('userplus', 18) + ' Invite</button>' +
-      '<button class="btn-ghost" style="flex:1;min-height:40px;font-size:14px" data-a="openJoinHouse">' + I('people', 18) + ' Join a house</button></div></section>';
+      '<button class="btn-ghost" style="flex:1;min-height:40px;font-size:14px" data-a="openJoinHouse">' + I('people', 18) + ' Join a group</button></div></section>';
   }
 
   SS.screens.home = function () {

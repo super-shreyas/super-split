@@ -42,7 +42,7 @@ test('join screen validates before calling the server; bad PIN shows a message',
   const wrong = await phone(st, { mode: 'join', house: ok.S.house.code, name: 'Asha', pin: '9999', vpa: 'asha@okaxis' });
   assert.strictEqual(wrong.S.joinForm.err, 'Wrong PIN for that name.'); assert.ok(!wrong.SS.sync.on);
   const nohouse = await phone(st, { mode: 'join', house: 'ZZZZZZ', name: 'Bob', pin: '1234', vpa: 'bob@okaxis' });
-  assert.ok(/not found/i.test(nohouse.S.joinForm.err));
+  assert.ok(/couldn't find/i.test(nohouse.S.joinForm.err));
 });
 test('flatmates appear as friends; new split defaults to the whole flat', async () => {
   const { a, u } = await flat();
@@ -137,11 +137,11 @@ test('home: a solo user joins another house by code and lands in it', async () =
   const host = await phone(st, { mode: 'create', houseName: 'Flat', name: 'Shreyas', pin: '1234', vpa: 'shreyas@okhdfcbank' });
   const me = await phone(st, { mode: 'create', houseName: "Utsav's group", name: 'Utsav', pin: '4321', vpa: 'utsav@ybl' });
   const solo = me.S.house.code;
-  me.SS.act.openJoinHouse(); me.SS.input.jhCode(host.S.house.code); me.SS.input.jhPin('4321');
+  me.SS.act.openJoinHouse(); me.SS.input.jhCode(host.S.house.code); 
   me.SS.act.joinHouseSubmit(); await tick();
   assert.notStrictEqual(me.S.house.code, solo);
   assert.strictEqual(me.S.house.code, host.S.house.code);
   assert.strictEqual(me.S.sheet, null);
   assert.ok(me.SS.screens.home().includes('Your group'));
-  me.SS.act.openJoinHouse(); assert.ok(me.SS.sheets.render().includes('Join a house'));
+  me.SS.act.openJoinHouse(); assert.ok(me.SS.sheets.render().includes('Join a group'));
 });

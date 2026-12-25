@@ -14,19 +14,17 @@ SS.screens = SS.screens || {};
   }
   function vpaField(f) {
     var phone = f.vpaMode !== 'id';
-    var seg = '<div class="seg" role="tablist" style="margin:0">' + [['phone', 'Mobile number'], ['id', 'Other ID']].map(function (m) {
-      return '<button type="button" role="tab" class="' + ((phone ? 'phone' : 'id') === m[0] ? 'on' : '') + '" data-a="vpaMode" data-m="' + m[0] + '">' + m[1] + '</button>';
-    }).join('') + '</div>';
-    var chips = HANDLES.concat(['_other']).map(function (h) {
-      return '<button type="button" class="meta-chip" style="min-height:40px;padding:0 12px;' + (f.vpaHandle === h ? 'border-color:var(--lime);color:var(--lime)' : '') + '" data-a="vpaHandle" data-h="' + h + '">' + (h === '_other' ? 'Other' : '@' + h) + '</button>';
+    var h = f.vpaHandle === '_other' ? f.vpaOther : f.vpaHandle;
+    var chips = HANDLES.concat(['_other']).map(function (x) {
+      return '<button type="button" class="handle-chip' + (f.vpaHandle === x ? ' on' : '') + '" data-a="vpaHandle" data-h="' + x + '">' + (x === '_other' ? 'Other' : '@' + x) + '</button>';
     }).join('');
-    return '<div class="col gap8"><span class="label-up">Your UPI ID (so friends can pay you)</span>' + seg +
-      '<input id="jf-vpa" class="note-input" style="text-align:left" value="' + esc(f.vpaLocal) + '" data-input="jfVpaLocal" ' +
-      (phone ? 'inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel-national"' : 'inputmode="text" maxlength="40" placeholder="yourname" autocomplete="off"') +
-      ' enterkeyhint="next" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="UPI ID before the @">' +
-      '<div class="row" style="flex-wrap:wrap;gap:8px">' + chips + '</div>' +
-      (f.vpaHandle === '_other' ? '<input id="jf-handle" class="note-input" style="text-align:left" value="' + esc(f.vpaOther) + '" data-input="jfHandleOther" maxlength="30" placeholder="bank handle, e.g. okaxis" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="UPI handle after the @">' : '') +
-      '<span class="lav sm" id="jf-vpa-prev">' + (f.vpa ? 'Friends will pay ' + esc(f.vpa) : 'Pick your bank handle') + '</span></div>';
+    return '<div class="col gap8"><span class="label-up">Your UPI ID</span>' +
+      '<div class="vpa-box"><input id="jf-vpa" value="' + esc(f.vpaLocal) + '" data-input="jfVpaLocal" ' +
+      (phone ? 'inputmode="numeric" maxlength="10" placeholder="Mobile number" autocomplete="tel-national"' : 'inputmode="text" maxlength="40" placeholder="yourname" autocomplete="off"') +
+      ' enterkeyhint="next" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="UPI ID before the @"><span class="vpa-suf" id="jf-vpa-suf">' + (h ? '@' + esc(h) : '@bank') + '</span></div>' +
+      '<span class="lav sm">Friends pay you on this ID. ' + (phone ? 'Not a number? ' : 'Use your mobile number instead? ') + '<button type="button" class="btn-link" style="min-height:0;padding:0;font-size:inherit" data-a="vpaMode" data-m="' + (phone ? 'id' : 'phone') + '">' + (phone ? 'Use a different ID' : 'Switch back') + '</button></span>' +
+      '<span class="sm lav" style="margin-top:4px">Choose your bank</span><div class="row" style="flex-wrap:wrap;gap:8px">' + chips + '</div>' +
+      (f.vpaHandle === '_other' ? '<input id="jf-handle" class="note-input" style="text-align:left" value="' + esc(f.vpaOther) + '" data-input="jfHandleOther" maxlength="30" placeholder="bank handle, e.g. okaxis" enterkeyhint="done" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="UPI handle after the @">' : '') + '</div>';
   }
 
   SS.screens.join = function () {
@@ -35,16 +33,15 @@ SS.screens = SS.screens || {};
       return '<label class="col gap8"><span class="label-up">' + label + '</span><input id="' + id + '" class="note-input" style="text-align:left" value="' + esc(val) + '" ' + attrs + '></label>';
     }
     var main = '<div class="row between" style="padding-top:8px">' + U.wordmark() + '</div>' +
-      '<h1 style="font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.5px">' + (create ? 'Split bills, get paid back' : 'Join a house') + '</h1>' +
-      '<p class="lav body-md" style="margin-top:-6px">' + (create ? 'Add friends, split any bill, and they pay from their own UPI app.' : 'Enter the house code your friend shared. Use the same name and PIN to sign back in.') + '</p>' +
-      (create ? '' : field('jf-house', 'House code', f.house, 'data-input="jfHouse" maxlength="6" placeholder="ABC234" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"')) +
+      '<h1 style="font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.5px">' + (create ? 'Split bills. Get paid back.' : 'Join a group') + '</h1>' +
+      '<p class="lav body-md" style="margin-top:-6px">' + (create ? 'Add friends, split the bill. They pay from any UPI app.' : 'Enter the group code your friend shared.') + '</p>' +
+      (create ? '' : field('jf-house', 'Group code', f.house, 'data-input="jfHouse" maxlength="6" placeholder="ABC234" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"')) +
       field('jf-name', 'Your name', f.name, 'data-input="jfName" maxlength="20" placeholder="Your name" autocapitalize="words" autocomplete="off"') +
-      field('jf-pin', 'Your 4-digit PIN', f.pin, 'data-input="jfPin" type="password" inputmode="numeric" maxlength="4" placeholder="\u2022\u2022\u2022\u2022" autocomplete="off"') +
       vpaField(f) +
       (f.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(f.err) + '</span></div>' : '') +
-      '<p class="lav sm">Your PIN keeps your bills private. Don\u2019t forget it.</p>';
-    var cta = U.ctaBar('<button class="btn-cta" data-a="joinSubmit"' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'Please wait\u2026' : (create ? 'Get started' : 'Join house') + ' ' + I('arrow', 20)) + '</button>' +
-      '<button class="btn-link" style="align-self:center" data-a="joinMode" data-m="' + (create ? 'join' : 'create') + '">' + (create ? 'Have a house code or already signed up?' : 'New here? Get started') + '</button>');
+'';
+    var cta = U.ctaBar('<button class="btn-cta" data-a="joinSubmit"' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'Please wait\u2026' : (create ? 'Get started' : 'Join group') + ' ' + I('arrow', 20)) + '</button>' +
+      '<button class="btn-link" style="align-self:center" data-a="joinMode" data-m="' + (create ? 'join' : 'create') + '">' + (create ? 'Have a group code?' : 'New here? Get started') + '</button>');
     return SS.shell({ main: main, cta: cta });
   };
 
@@ -55,8 +52,9 @@ SS.screens = SS.screens || {};
   SS.input.jfHouse = function (v) { S.joinForm.house = String(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
   SS.input.jfHouseName = function (v) { S.joinForm.houseName = v; };
   function preview(f) {
-    var p = typeof document !== 'undefined' && document.getElementById('jf-vpa-prev');
-    if (p) p.textContent = f.vpa ? 'Friends will pay ' + f.vpa : 'Pick your bank handle';
+    var p = typeof document !== 'undefined' && document.getElementById('jf-vpa-suf');
+    var h = f.vpaHandle === '_other' ? f.vpaOther : f.vpaHandle;
+    if (p) p.textContent = h ? '@' + h : '@bank';
   }
   SS.input.jfVpaLocal = function (v) {
     var f = S.joinForm;
@@ -73,13 +71,12 @@ SS.screens = SS.screens || {};
   act.joinSubmit = function () {
     var f = S.joinForm; f.err = '';
     if (f.name.trim().length < 2) f.err = 'Enter your name.';
-    else if (!/^\d{4}$/.test(f.pin)) f.err = 'PIN must be 4 digits.';
-    else if (f.mode === 'join' && !/^[A-Z0-9]{6}$/.test(f.house)) f.err = 'House code is 6 characters.';
-    else if (!SS.link.isVpa(f.vpa)) f.err = 'Enter a valid UPI ID, like name@okhdfcbank.';
+    else if (f.mode === 'join' && !/^[A-Z0-9]{6}$/.test(f.house)) f.err = 'Group code is 6 characters.';
+    else if (!SS.link.isVpa(f.vpa)) f.err = 'Add your mobile number or UPI ID, then choose your bank.';
     if (f.err) return;
     f.busy = true;
     SS.sync.login(f.mode === 'create' ? Object.assign({}, f, { houseName: f.name.trim().slice(0, 16) + "'s group" }) : f).then(function (d) {
-      f.busy = false; f.pin = '';
+      f.busy = false;
       S.stack = []; S.route = { name: 'home', params: {} };
       SS.toast('Welcome, ' + d.name);
       // Onboarding: offer Add to Home Screen once, only in iOS Safari.
@@ -89,19 +86,18 @@ SS.screens = SS.screens || {};
       SS.touch();
     }, function (e) { f.busy = false; f.err = e.message || 'Could not connect.'; SS.touch(); });
   };
-  // Home: join another house (a persistent group) with the code; name, UPI ID come from this account.
+  // Home: join another group with its code; name, UPI ID come from this account.
   S.joinHouse = S.joinHouse || { code: '', pin: '', err: '', busy: false };
   SS.input.jhCode = function (v) { var c = String(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); S.joinHouse.code = c; return c; };
   SS.input.jhPin = function (v) { var c = String(v).replace(/\D/g, '').slice(0, 4); S.joinHouse.pin = c; return c; };
   act.openJoinHouse = function () { S.joinHouse = { code: '', pin: '', err: '', busy: false }; S.sheet = { type: 'joinhouse' }; };
   act.joinHouseSubmit = function () {
     var j = S.joinHouse; j.err = '';
-    if (!/^[A-Z0-9]{6}$/.test(j.code)) j.err = 'House code is 6 characters.';
-    else if (!/^\d{4}$/.test(j.pin)) j.err = 'Enter your 4-digit PIN.';
+    if (!/^[A-Z0-9]{6}$/.test(j.code)) j.err = 'Group code is 6 characters.';
     if (!j.err && SS.sync.queue.length) j.err = 'Still syncing. Try again in a moment.';
     if (j.err) return;
     j.busy = true;
-    SS.sync.login({ mode: 'join', house: j.code, name: S.user.name, pin: j.pin, vpa: S.user.vpa }).then(function (d) {
+    SS.sync.login({ mode: 'join', house: j.code, name: S.user.name, pin: '', vpa: S.user.vpa }).then(function (d) {
       j.busy = false; S.sheet = null; S.stack = []; S.route = { name: 'home', params: {} };
       SS.toast('Joined ' + d.houseName); SS.touch();
     }, function (e) { j.busy = false; j.err = e.message || 'Could not connect.'; SS.touch(); });

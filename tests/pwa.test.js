@@ -19,7 +19,8 @@ test('icons: 192 + 512 any, separate 512 maskable, files exist with true dimensi
 test('html head: viewport-fit=cover, theme-color, apple tags, manifest + touch icon links, title, description, lang', () => {
   for (const s of ['viewport-fit=cover', 'name="theme-color"', 'rel="manifest"', 'rel="apple-touch-icon"', 'apple-mobile-web-app-capable', 'apple-mobile-web-app-title', 'name="description"', '<html lang=', '<title>'])
     assert.ok(html.includes(s), s);
-  assert.ok(!/user-scalable=no|maximum-scale/.test(html), 'zoom must stay enabled (a11y)');
+  // Deliberate app-feel choice: pinch-zoom disabled (a11y trade-off accepted by owner).
+  assert.ok(/maximum-scale=1/.test(html) && /user-scalable=no/.test(html), 'zoom locked for app feel');
 });
 test('service worker: precache covers every script/css/asset index.html loads; versioned cache; old caches deleted; no blind skipWaiting', () => {
   const shell = [...sw.matchAll(/'([^']+\.(?:js|css|png|jpg|webp|html|webmanifest))'/g)].map(m => m[1]);

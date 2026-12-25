@@ -172,7 +172,7 @@ SS.screens = SS.screens || {};
     var who = SS.PEOPLE[tab.payerId] || { name: 'them', upi: '' };
     var amt = tab.shares[ps.pid], note = tab.title;
     return '<div class="col gap12" style="align-items:center"><h2 style="font-size:22px;line-height:28px;font-weight:700">Pay ' + esc(who.name) + '</h2>' +
-      '<div class="font-dot sheet-amt">' + U.dot(amt) + '</div><p class="lav body-md center">Pick your UPI app. It opens with the amount filled in.</p></div>' +
+      '<div class="font-dot sheet-amt">' + U.dot(amt) + '</div><p class="lav body-md center">Choose your UPI app. It opens with the amount filled in.</p></div>' +
       '<div class="col gap8">' + SS.link.APPS.map(function (a) {
         return '<a class="option" data-a="payOpened" href="' + esc(SS.link.appUrl(a.id, who.upi, who.name, amt, note)) + '">' + I('wallet', 22, 'lime') + '<span class="col"><span style="font-size:16px;font-weight:600">' + a.name + '</span></span></a>';
       }).join('') +
@@ -191,18 +191,18 @@ SS.screens = SS.screens || {};
 
   function joinHouseSheet() {
     var j = S.joinHouse || {};
-    return '<div class="col gap12"><h2 style="font-size:22px;line-height:28px;font-weight:700">Join a house</h2><p class="lav body-md">Enter the code a friend shared. Your bills stay separate in each house.</p></div>' +
-      '<div class="col gap8"><input id="jh-code" class="note-input" style="text-align:left" value="' + esc(j.code || '') + '" data-input="jhCode" maxlength="6" placeholder="House code" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="next" aria-label="House code">' +
-      '<input id="jh-pin" class="note-input" style="text-align:left" type="password" value="' + esc(j.pin || '') + '" data-input="jhPin" inputmode="numeric" maxlength="4" placeholder="Your 4-digit PIN" autocomplete="off" enterkeyhint="done" aria-label="Your PIN"></div>' +
+    return '<div class="col gap12"><h2 style="font-size:22px;line-height:28px;font-weight:700">Join a group</h2><p class="lav body-md">Enter the code a friend shared. Bills stay separate in each group.</p></div>' +
+      '<div class="col gap8"><input id="jh-code" class="note-input" style="text-align:left" value="' + esc(j.code || '') + '" data-input="jhCode" maxlength="6" placeholder="Group code" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Group code">' +
+      '</div>' +
       (j.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(j.err) + '</span></div>' : '') +
-      '<button class="btn-cta" data-a="joinHouseSubmit"' + (j.busy ? ' disabled' : '') + '>' + (j.busy ? 'Please wait\u2026' : 'Join house') + '</button>' +
+      '<button class="btn-cta" data-a="joinHouseSubmit"' + (j.busy ? ' disabled' : '') + '>' + (j.busy ? 'Please wait\u2026' : 'Join group') + '</button>' +
       '<button class="btn-link" style="align-self:center" data-a="closeSheet">Cancel</button>';
   }
 
   function housesList() {
     var cur = S.house && S.house.code, hs = SS.sync.houses().filter(function (h) { return h.house !== cur; });
     return hs.map(function (h) {
-      return '<button class="option" data-a="switchHouse" data-h="' + esc(h.house) + '">' + I('people', 22, 'lav') + '<span class="col"><span style="font-size:16px;font-weight:600">' + esc(h.houseName) + '</span><span class="sub">Switch to this house</span></span></button>';
+      return '<button class="option" data-a="switchHouse" data-h="' + esc(h.house) + '">' + I('people', 22, 'lav') + '<span class="col"><span style="font-size:16px;font-weight:600">' + esc(h.houseName) + '</span><span class="sub">Switch to this group</span></span></button>';
     }).join('');
   }
 
@@ -212,14 +212,19 @@ SS.screens = SS.screens || {};
     var install = canInstall
       ? '<button class="option" data-a="installApp">' + I('plus', 22, 'lime') + '<span class="col"><span style="font-size:16px;font-weight:600">Install app</span><span class="sub">Add super.split to your home screen</span></span></button>'
       : iosHint ? '<button class="option" data-a="sheet" data-s="install">' + I('plus', 22, 'lime') + '<span class="col"><span style="font-size:16px;font-weight:600">Add to Home Screen</span><span class="sub">Use it like an app</span></span></button>' : '';
-    return '<div class="col gap12" style="align-items:center">' + U.avatar('you', 88, 'lime') + '<h2 style="font-size:24px;font-weight:700">' + esc(SS.userName()) + '</h2>' +
-      '<span class="pill pill-count" style="gap:8px">' + I('shield', 14) + esc(S.user.vpa || 'No UPI ID') + ' \u2022 verified</span></div>' + install +
-      '<div class="col gap8"><span class="sub">App icon</span><div style="display:flex;gap:8px">' + ['dark', 'lime'].map(function (v) {
-        var on = (SS.icons ? SS.icons.get() : 'dark') === v;
-        return '<button class="option" style="flex:1;justify-content:center' + (on ? ';border-color:var(--lime)' : '') + '" data-a="setIcon" data-v="' + v + '"><img src="icons/' + (v === 'lime' ? 'lime/' : '') + 'favicon-32.png" width="32" height="32" alt="" style="border-radius:8px"><span style="font-size:16px;font-weight:600;text-transform:capitalize">' + v + '</span></button>';
-      }).join('') + '</div><button class="option" data-a="toggleFlag" data-f="reducedMotion">' + I('sliders', 22, 'lav') + '<span class="col"><span style="font-size:16px;font-weight:600">Reduce motion</span><span class="sub">' + (S.flags.reducedMotion ? 'On' : 'Off') + '</span></span></button>' +
-      (SS.sync.on ? '<div class="option">' + I('people', 22, 'lime') + '<span class="col"><span style="font-size:16px;font-weight:600">' + esc(S.house ? S.house.name : 'Your flat') + '</span><span class="sub">House code ' + esc(S.house ? S.house.code : '') + ' \u2022 ' + SS.sync.members.length + ' people</span></span></div><button class="option" data-a="inviteShare">' + I('userplus', 22, 'lav') + '<span style="font-size:16px;font-weight:600">Invite to this group</span></button>' + housesList() : '') +
-      '<button class="option" data-a="logout">' + I('logout', 22, 'lav') + '<span style="font-size:16px;font-weight:600">Log out</span></button></div>' +
+    var live = SS.sync.on;
+    var group = live ? '<div class="option" style="cursor:default">' + I('people', 22, 'lime') + '<span class="col"><span style="font-size:16px;font-weight:600">' + esc(S.house ? S.house.name : 'Your group') + '</span><span class="sub">Group code ' + esc(S.house ? S.house.code : '') + ' \u2022 ' + SS.sync.members.length + ' people</span></span></div>' +
+      '<button class="option" data-a="inviteShare">' + I('userplus', 22, 'lav') + '<span style="font-size:16px;font-weight:600">Invite to this group</span></button>' + housesList() : '';
+    var icons = '<div class="col gap8"><span class="sub">Home Screen icon</span><p class="lav sm" style="margin-top:-4px">Changes the app icon on your phone. The app itself looks the same.</p><div style="display:flex;gap:8px">' + ['dark', 'lime'].map(function (v) {
+      var on = (SS.icons ? SS.icons.get() : 'dark') === v;
+      return '<button class="option" style="flex:1;justify-content:center' + (on ? ';border-color:var(--lime)' : '') + '" data-a="setIcon" data-v="' + v + '"><img src="icons/' + (v === 'lime' ? 'lime/' : '') + 'favicon-32.png" width="32" height="32" alt="" style="border-radius:8px"><span style="font-size:16px;font-weight:600;text-transform:capitalize">' + v + '</span></button>';
+    }).join('') + '</div></div>';
+    return '<div class="col gap12" style="align-items:center">' + U.avatar('you', 72, 'lime') + '<h2 style="font-size:24px;font-weight:700">' + esc(SS.userName()) + '</h2>' +
+      '<span class="pill pill-count" style="gap:8px">' + I('shield', 14) + esc(S.user.vpa || 'No UPI ID') + '</span></div>' +
+      '<div class="col gap8">' + group + '</div>' + (install ? '<div class="col gap8">' + install + '</div>' : '') +
+      '<button class="option" data-a="toggleFlag" data-f="reducedMotion">' + I('sliders', 22, 'lav') + '<span class="col"><span style="font-size:16px;font-weight:600">Reduce motion</span><span class="sub">' + (S.flags.reducedMotion ? 'On' : 'Off') + '</span></span></button>' +
+      icons +
+      '<button class="option" data-a="logout">' + I('logout', 22, 'lav') + '<span style="font-size:16px;font-weight:600">Log out</span></button>' +
       '<button class="btn-link" style="align-self:center" data-a="closeSheet">Close</button>';
   }
 })();

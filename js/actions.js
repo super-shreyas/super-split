@@ -144,6 +144,7 @@ var SS = SS || {};
     D.exactStr[pid] = s; D.exact[pid] = M.parseAmount(s); D.edited[pid] = true; D.focus = pid;
     return s;
   };
+  act.focusAmt = function () { var el = typeof document !== 'undefined' && document.getElementById('amt'); if (el) el.focus(); };
   act.setMode = function (d) {
     var D = S.draft; if (!D || D.mode === d.m) return;
     if (d.m === 'equal') { D.mode = 'equal'; D.focus = null; }
@@ -355,7 +356,7 @@ var SS = SS || {};
   };
   act.passDone = function () {
     var ps = S.pass; if (!ps) return;
-    if (ps.viewer === 'owe') { S.pass = null; S.stack = []; S.route = { name: 'home', params: {} }; SS.toast('Paid. Nice.'); }
+    if (ps.viewer === 'owe') { S.pass = null; S.stack = []; S.route = { name: 'home', params: {} }; SS.toast('Marked as paid.'); }
     else { S.route = { name: 'postpay', params: {} }; }
   };
   act.dismissHint = function () { S.user.hintDismissed = true; };

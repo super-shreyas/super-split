@@ -282,7 +282,7 @@ var SS = SS || {};
   SS.draftCheck = function (d) {
     var total = SS.draftTotal(d);
     if (total <= 0) return { ok: false, reason: 'Enter an amount' };
-    if (d.squad.length < 2) return { ok: false, reason: 'Add at least 1 friend' };
+    if (d.squad.length < 2) return { ok: false, reason: 'Add a friend to split with' };
     if (d.mode === 'exact') {
       var left = total - M.sum(d.exact || {}, d.squad);
       if (left !== 0) return { ok: false, reason: 'Fix ' + M.fmt(Math.abs(left)) + ' ' + (left > 0 ? 'left' : 'extra') + ' to continue', left: left };

@@ -180,7 +180,7 @@ var SS = SS || {};
   Y.notReceived = function (tab, pid) { Y.op({ op: 'notReceived', tabId: tab.id, pid: Y.toServer(pid) }, tab.id); };
 
   Y.inviteUrl = function () { return SS.link.baseUrl() + '#/j/' + (S.house ? S.house.code : ''); };
-  Y.inviteText = function () { return 'Join ' + (S.house ? S.house.name : 'our flat') + ' on super.split. Open ' + Y.inviteUrl() + ' and enter house code ' + (S.house ? S.house.code : '') + '.'; };
+  Y.inviteText = function () { return 'Join ' + (S.house ? S.house.name : 'our group') + ' on super.split: ' + Y.inviteUrl(); };
 
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Y.on) { Y.kick(); Y.poll(true); } });

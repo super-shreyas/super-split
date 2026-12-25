@@ -130,3 +130,12 @@ test('money invariant: shares always sum to total, in every stored bill', async 
     assert.strictEqual(Object.values(r.tab.shares).reduce((x, y) => x + y, 0), r.tab.totalPaise);
   }
 });
+
+test('no PIN: a new member joins and signs back in by name; a pinned member still needs the PIN', async () => {
+  const st = memoryStore();
+  const a = await svc.join(st, { mode: 'create', name: 'Asha', vpa: 'asha@ybl' }, '5.5.5.5');
+  const again = await svc.join(st, { mode: 'join', house: a.house, name: 'asha' }, '5.5.5.5');
+  assert.strictEqual(again.uid, a.uid);
+  const p = await svc.join(st, { mode: 'create', name: 'Pin', pin: '1234' }, '5.5.5.5');
+  await fail(svc.join(st, { mode: 'join', house: p.house, name: 'Pin' }, '5.5.5.5'), 401, 'pin');
+});

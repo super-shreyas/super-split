@@ -1,5 +1,5 @@
 /* super.split service worker. Bump VERSION on every release. */
-const VERSION = 'v6';
+const VERSION = 'v8';
 const CACHE = 'super-split-' + VERSION;
 const SHELL = ['./', 'index.html', 'offline.html', 'manifest.webmanifest', 'manifest-lime.webmanifest', 'css/app.css',
   'js/money.js', 'js/assets.js', 'js/icons.js', 'js/avatars.js', 'js/store.js', 'js/links.js', 'js/sync.js', 'js/screens_e.js', 'js/ui.js', 'js/screens_a.js', 'js/screens_b.js',
