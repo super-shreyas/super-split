@@ -2,7 +2,7 @@
 var SS = SS || {};
 SS.screens = SS.screens || {};
 SS.onEnter = SS.onEnter || {};
-SS.canvasOf = { home: 'canvas-home', history: 'canvas-home', splash: 'canvas-splash' };
+SS.canvasOf = { home: 'canvas-home', history: 'canvas-home', group: 'canvas-home', splash: 'canvas-splash' };
 
 SS.shell = function (o) {
   var U = SS.ui;
@@ -19,10 +19,8 @@ SS.shell = function (o) {
   SS.screens.splash = function () {
     return '<div class="dot-grid"></div>' +
       '<svg class="bg-arcs" viewBox="0 0 390 844" fill="none" aria-hidden="true"><circle cx="330" cy="170" r="220" stroke="#fff" stroke-width="1.2"/><circle cx="50" cy="650" r="240" stroke="#fff" stroke-width="1.2"/></svg>' +
-      '<div class="mascot-glow splash-glow"></div>' +
-      '<img class="mascot splash-mascot" src="' + SS.assets.mascot + '" alt="" draggable="false">' +
       '<div class="splash-body" data-a="splashDone">' +
-      '<header><div class="splash-wm">super.split<i class="wm-dot" style="margin-top:0"></i></div>' +
+      '<header><div class="splash-wm">super.split</div>' +
       '<h1 class="splash-h">Split bills.<br><em>Zero drama.</em></h1></header>' +
       '<footer class="col gap12"><div class="brutalist-track" role="progressbar" aria-label="Loading super.split"><div class="lime-stripes"></div></div>' +
       '<p class="caption">Rounding up your squad\u2026</p></footer></div>';
@@ -123,10 +121,43 @@ SS.shell = function (o) {
   function groupCard() {
     if (!SS.sync.on || !S.house) return '';
     var n = SS.sync.members.length;
-    return '<section class="row-card" style="padding:14px;display:flex;flex-direction:column;gap:10px"><div class="row between"><span class="col"><span class="label-up">Your group</span><span style="font-size:16px;font-weight:600">' + esc(S.house.name) + '</span></span><span class="sm lav">' + n + (n === 1 ? ' person' : ' people') + '</span></div>' +
+    var k = M.simplify(SS.groupBalances()).length, open = SS.openPaymentCount();
+    var simp = k < open
+      ? '<div class="row between" style="gap:10px"><span class="sm lav">You could settle everything in ' + k + (k === 1 ? ' payment' : ' payments') + ' instead of ' + open + '</span><button class="btn-link" style="min-height:0;padding:0;font-size:14px;white-space:nowrap" data-a="sheet" data-s="simplify">See how</button></div>'
+      : '';
+    return '<section class="row-card" style="padding:14px;display:flex;flex-direction:column;gap:10px"><button class="row between" style="width:100%;text-align:left" data-a="openGroup" aria-label="Open group"><span class="col"><span class="label-up">Your group</span><span style="font-size:16px;font-weight:600">' + esc(S.house.name) + '</span></span><span class="row sm lav" style="gap:6px">' + n + (n === 1 ? ' person' : ' people') + '<span style="display:inline-flex;transform:rotate(-90deg)">' + I('chevron', 18) + '</span></span></button>' + simp +
       '<div class="row" style="gap:8px"><button class="btn-ghost" style="flex:1;min-height:40px;font-size:14px" data-a="inviteShare">' + I('userplus', 18) + ' Invite</button>' +
       '<button class="btn-ghost" style="flex:1;min-height:40px;font-size:14px" data-a="openJoinHouse">' + I('people', 18) + ' Join a group</button></div></section>';
   }
+
+  // ---------- group page: balances + activity ----------
+  SS.screens.group = function () {
+    var name = S.house ? S.house.name : 'Group';
+    var members = SS.sync.members || [], me = SS.sync.me ? SS.sync.me() : null;
+    var others = members.filter(function (m) { return m.id !== me; });
+    var bal = others.map(function (m) {
+      var b = SS.balanceWith(m.id), row;
+      if (b > 0) row = '<span class="sm lime">owes you ' + M.fmt(b) + '</span>';
+      else if (b < 0) row = '<span class="sm amber-t">you owe ' + M.fmt(-b) + '</span>';
+      else row = '<span class="sm lav">settled up</span>';
+      return '<div class="activity-row" style="cursor:default"><span class="row" style="min-width:0">' + U.avatar(m.id, 40, b > 0 ? 'lime' : (b < 0 ? 'amber' : 'purple')) +
+        '<span class="trunc" style="font-size:16px;font-weight:600">' + esc(m.name) + '</span></span>' + row + '</div>';
+    }).join('');
+    var tabs = S.tabs.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    var acts = tabs.map(function (t) {
+      var tot = M.tabTotals(t), mine = t.payerId === 'you';
+      var badge = t.settledAt ? '<span class="stamp stamp-settled">SETTLED \u2713</span>' : '<span class="pill pill-count">' + tot.paidCount + '/' + tot.counted + ' paid</span>';
+      return '<button class="activity-row" style="padding:14px" data-a="' + (mine ? 'openTab' : 'openOwe') + '" data-id="' + t.id + '"><span class="col grow" style="min-width:0">' +
+        '<span class="trunc" style="font-size:16px;font-weight:600">' + esc(t.title) + '</span><span class="sm lav trunc">' + esc(SS.nameOf(t.payerId)) + ' paid ' + M.fmt(t.totalPaise) + ' \u2022 ' + SS.ago(t.createdAt) + '</span></span>' + badge + '</button>';
+    }).join('');
+    var main = U.topbar(name) +
+      '<div class="col"><h2 style="font-size:24px;font-weight:700">' + esc(name) + '</h2><span class="sm lav">' + plural(members.length, 'person', 'people') + '</span></div>' +
+      '<section class="col gap12"><h2 class="label-up">Balances</h2>' + (bal || '<p class="sm lav">No one else has joined yet.</p>') + '</section>' +
+      '<section class="col gap12"><h2 class="label-up">Activity</h2>' + (acts || '<div class="dashed-empty">' + I('receipt', 48, 'lime') + '<p class="body-md lav">No bills in this group yet.</p></div>') + '</section>' +
+      '<div class="row" style="gap:8px"><button class="btn-ghost" style="flex:1" data-a="inviteShare">' + I('userplus', 18) + ' Invite friends</button>' +
+      '<button class="btn-ghost" style="flex:1" data-a="openJoinHouse">' + I('people', 18) + ' Join another group</button></div>';
+    return SS.shell({ main: main, dock: 'home' });
+  };
 
   SS.screens.home = function () {
     var open = SS.openOwed(), owe = SS.oweTabs(), hist = SS.history();
@@ -172,16 +203,13 @@ SS.shell = function (o) {
       (clear ? '<span class="stamp stamp-settled" style="font-size:13px;padding:6px 12px;transform:rotate(-2deg)">ALL CLEAR \u2713</span>' : '<span class="hero-pill">WELCOME</span>') +
       '<div class="font-dot hero-amt xl">' + U.dot(0) + '</div>' +
       '<p style="font-size:18px;font-weight:600">' + (clear ? 'All settled up. Zero drama.' : "Nothing to settle yet.") + '</p></section>';
+    var splitBtn = '<button class="btn-cta" data-a="newSplit">' + I('plus', 20) + ' Split a bill</button>';
     var card = clear
-      ? '<div class="dashed-empty">' + I('receipt', 32, 'lime') + '<p class="body-md lav">Nothing open right now.' + (last ? '<br>Last one: <b style="color:#fff">' + esc(last.title) + '</b>, settled ' + SS.ago(last.settledAt) + '.' : '') + '</p>' +
-        '<button class="btn-link" data-a="go" data-to="history">See history</button></div>'
-      : '<div class="dashed-empty" style="padding-bottom:0;overflow:hidden">' + '<p class="body-md lav">No splits yet. Split dinner, cabs or coffee in a few taps.</p>' +
-        '<div style="height:150px;position:relative;width:100%;overflow:hidden"><div class="mascot-glow" style="right:-20px;top:20px;width:220px;height:200px"></div>' +
-        '<img class="mascot" style="position:absolute;right:-6px;top:0;width:150px" src="' + SS.assets.mascot + '" alt="" draggable="false"></div></div>';
+      ? '<div class="dashed-empty">' + I('receipt', 48, 'lime') + '<p class="body-md lav">Nothing open right now.' + (last ? '<br>Last one: <b style="color:#fff">' + esc(last.title) + '</b>, settled ' + SS.ago(last.settledAt) + '.' : '') + '</p>' +
+        splitBtn + '<button class="btn-link" data-a="go" data-to="history">See history</button></div>'
+      : '<div class="dashed-empty">' + I('receipt', 48, 'lime') + '<p class="body-md lav">No splits yet. Split dinner, cabs or coffee in a few taps.</p>' + splitBtn + '</div>';
     var main = '<div class="home-top">' + U.wordmark() + '<button class="profile-btn" data-a="sheet" data-s="profile" aria-label="Open profile">' + U.avatar('you', 48, 'lime') + '</button></div>' + U.installHint() +
-      hero + card + groupCard() +
-      '<button class="btn-cta" style="margin-top:auto" data-a="newSplit">' + I('plus', 20) + (clear ? ' Split something new' : ' Start your first split') + '</button>' +
-      '';
+      hero + card + groupCard();
     return SS.shell({ main: main, dock: 'home' });
   };
 

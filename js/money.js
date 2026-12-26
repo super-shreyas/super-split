@@ -239,7 +239,32 @@ SS.money = (function () {
     return friendIds(tab).some(function (id) { return PAID[tab.status[id]]; });
   }
 
+  // Debt simplification. balances: { id: netPaise } (positive = is owed), must sum to 0.
+  // Greedy: largest creditor pays-off against largest debtor. Returns [{ from, to, paise }].
+  function simplify(balances) {
+    var ids = Object.keys(balances), total = 0, cred = [], debt = [];
+    ids.forEach(function (id) {
+      var v = balances[id];
+      if (!isFinite(v) || Math.floor(v) !== v) throw new Error('simplify: balances must be integers');
+      total += v;
+      if (v > 0) cred.push({ id: id, v: v }); else if (v < 0) debt.push({ id: id, v: -v });
+    });
+    if (total !== 0) throw new Error('simplify: balances must sum to 0');
+    var byAmt = function (a, b) { return b.v - a.v || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); };
+    var out = [];
+    while (cred.length && debt.length) {
+      cred.sort(byAmt); debt.sort(byAmt);
+      var c = cred[0], d = debt[0], x = Math.min(c.v, d.v);
+      out.push({ from: d.id, to: c.id, paise: x });
+      c.v -= x; d.v -= x;
+      if (!c.v) cred.shift();
+      if (!d.v) debt.shift();
+    }
+    return out;
+  }
+
   return {
+    simplify: simplify,
     MAX_PAISE: MAX_PAISE,
     fmt: fmt,
     groupIndian: groupIndian,

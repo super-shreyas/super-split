@@ -162,3 +162,32 @@ test('sanitizeAmount: native-keyboard input is cleaned, capped, 2dp', () => {
   assert.strictEqual(M.sanitizeAmount('1,200'), '1200');
   assert.strictEqual(M.sanitizeAmount('99999999'), '99999');
 });
+
+// ---------- debt simplification ----------
+const simp = (b) => ctx.SS.money.simplify(b);
+test('simplify: A->B->C->A cycle nets to zero, no transfers', () => {
+  assert.strictEqual(simp({ a: 0, b: 0, c: 0 }).length, 0);
+});
+test('simplify: 3-person chain reduces to 2 transfers', () => {
+  // a owes b 300, b owes c 300 (net: a -300, b 0, c +300) collapses to one; add a second debt for 2
+  const t = simp({ a: -500, b: 200, c: 300 });
+  assert.strictEqual(t.length, 2);
+  assert.deepEqual(t.map(x => x.paise).sort(), [200, 300]);
+});
+test('simplify: rejects non-zero sum and non-integers', () => {
+  assert.throws(() => simp({ a: 100, b: -50 }));
+  assert.throws(() => simp({ a: 0.5, b: -0.5 }));
+});
+test('simplify: fuzz 200 cases conserve total, end at zero, at most n-1 transfers', () => {
+  let seed = 7; const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  for (let k = 0; k < 200; k++) {
+    const n = 2 + Math.floor(rnd() * 7), bal = {}; let sum = 0;
+    for (let i = 0; i < n - 1; i++) { const v = Math.round((rnd() - 0.5) * 200000); bal['p' + i] = v; sum += v; }
+    bal['p' + (n - 1)] = -sum;
+    const t = simp(bal), end = Object.assign({}, bal);
+    t.forEach(x => { assert.ok(Number.isInteger(x.paise) && x.paise > 0); end[x.from] += x.paise; end[x.to] -= x.paise; });
+    Object.keys(end).forEach(id => assert.strictEqual(end[id], 0));
+    assert.ok(t.length <= n - 1);
+    assert.strictEqual(t.reduce((s, x) => s + x.paise, 0) <= Object.values(bal).filter(v => v > 0).reduce((s, v) => s + v, 0), true);
+  }
+});

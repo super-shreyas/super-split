@@ -22,7 +22,7 @@ var SS = SS || {};
     var forces = [['Sent', 'sent'], ['Seen', 'seen'], ['Paying', 'paying'], ['Claimed', 'claimed'], ['Overdue', 'overdue'], ['Not received', 'notrec'], ['Paid', 'paid'], ['Waived', 'waived']];
     var flags = [['Offline', 'offline'], ['Contacts denied', 'contactsDenied'], ['No UPI app', 'noUpiApp'], ['Link expired', 'linkExpired'], ['Payment fails', 'error'], ['New-creator warning', 'newCreator'], ['Reduce motion', 'reducedMotion']];
     var scen = [['Fresh install', 'fresh'], ['First run', 'first_run'], ['Owed (demo)', 'owed'], ['You owe', 'you_owe'], ['Both', 'both'], ['All clear', 'all_clear']];
-    var html = '<div><div class="wordmark" style="font-size:18px">super.split<i class="wm-dot"></i></div><p class="hint" style="margin-top:6px">Prototype tools. Jump to any screen or state. Not part of the product.</p></div>' +
+    var html = '<div><div class="wordmark" style="font-size:18px">super.split</div><p class="hint" style="margin-top:6px">Prototype tools. Jump to any screen or state. Not part of the product.</p></div>' +
       '<div><h3>Scenario</h3><div class="grid">' + scen.map(function (x) { return b(x[0], 'scenario', { n: x[1] }); }).join('') + '</div></div>' +
       '<div><h3>Jump to</h3><div class="grid">' + jumps.map(function (x) { return b(x[0], 'jump', { to: x[1] }); }).join('') + '</div></div>' +
       "<div><h3>Karan's share (Third Wave Coffee)</h3><div class=\"grid\">" + forces.map(function (x) { return b(x[0], 'force', { st: x[1] }); }).join('') + b('Bank confirms \u2713', 'simCallback', {}) + '</div></div>' +

@@ -139,6 +139,34 @@ var SS = SS || {};
     SS.oweTabs().forEach(function (t) { owe += t.shares.you; });
     return { owed: owed, owe: owe, net: owed - owe, collected: collected, receivable: receivable };
   };
+  // Net per person across all open bills (paid/waived/marked_* shares are closed and skipped). + = is owed.
+  SS.groupBalances = function () {
+    var bal = {};
+    S.tabs.forEach(function (t) {
+      if (t.settledAt) return;
+      M.friendIds(t).forEach(function (pid) {
+        if (M.CLOSED[t.status[pid]]) return;
+        bal[pid] = (bal[pid] || 0) - t.shares[pid];
+        bal[t.payerId] = (bal[t.payerId] || 0) + t.shares[pid];
+      });
+    });
+    return bal;
+  };
+  // Net between you and one person over open bills. + = they owe you, - = you owe them.
+  SS.balanceWith = function (pid) {
+    var b = 0;
+    S.tabs.forEach(function (t) {
+      if (t.settledAt) return;
+      if (t.payerId === 'you' && t.shares[pid] !== undefined && !M.CLOSED[t.status[pid]]) b += t.shares[pid];
+      if (t.payerId === pid && t.shares.you !== undefined && !M.CLOSED[t.status.you]) b -= t.shares.you;
+    });
+    return b;
+  };
+  SS.openPaymentCount = function () {
+    var n = 0;
+    S.tabs.forEach(function (t) { if (!t.settledAt) M.friendIds(t).forEach(function (pid) { if (!M.CLOSED[t.status[pid]]) n++; }); });
+    return n;
+  };
   SS.recentActivity = function () {
     var paid = [], pend = [];
     var now = SS.now();

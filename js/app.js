@@ -2,7 +2,7 @@
 var SS = SS || {};
 (function () {
   var S = SS.state, M = SS.money, U = SS.ui, I = SS.icon;
-  var lastKey = null;
+  var lastKey = null, lastSheet = null;
   SS.screens.error = SS.screens.errorState;
 
   function routeKey(r) { return r.name + ':' + ((r.params && (r.params.id || r.params.tabId)) || ''); }
@@ -19,13 +19,22 @@ var SS = SS || {};
     if (ae && ae.tagName === 'INPUT' && fid) sel = [ae.selectionStart, ae.selectionEnd];
     var oldMain = screen.querySelector('.main');
     var scroll = oldMain ? oldMain.scrollTop : 0;
+    var oldSheet = document.querySelector('#overlay .sheet'), sheetScroll = oldSheet ? oldSheet.scrollTop : 0;
 
     var html;
     try { html = fn(r.params || {}); }
     catch (e) { if (window.console) console.error(e); html = SS.screens.errorState({ kind: 'generic' }); }
     screen.className = 'screen ' + (SS.canvasOf[r.name] || '') + (changed ? ' enter' : '');
     screen.innerHTML = html;
-    document.getElementById('overlay').innerHTML = SS.sheets.render();
+    var ov = document.getElementById('overlay'), sh = S.sheet;
+    var sheetKey = sh ? sh.type + ':' + (sh.id || '') : null;
+    ov.innerHTML = SS.sheets.render();
+    // Only a newly opened sheet animates; re-renders from inside it (toggles etc.) stay still and keep their scroll.
+    if (sheetKey && sheetKey === lastSheet) {
+      Array.prototype.forEach.call(ov.querySelectorAll('.scrim, .sheet'), function (el) { el.classList.add('still'); });
+      var ns = ov.querySelector('.sheet'); if (ns) ns.scrollTop = sheetScroll;
+    }
+    lastSheet = sheetKey;
     var t = S.toast;
     document.getElementById('toast').innerHTML = t ? '<div class="toast' + (t.kind === 'warn' ? ' warn' : '') + '">' + I(t.kind === 'warn' ? 'alert' : 'check', 20, t.kind === 'warn' ? 'amber-t' : 'lime') + '<span>' + U.esc(t.text) + '</span></div>' : '';
     document.body.classList.toggle('reduced', !!S.flags.reducedMotion);

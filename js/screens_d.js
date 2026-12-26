@@ -45,7 +45,7 @@ SS.screens = SS.screens || {};
     if (!tab) return SS.screens.errorState({ kind: 'missing' });
     var pid = ps.pid, step = ps.step, share = tab.shares[pid], cname = esc(creatorOf(tab));
     var top = '';
-    var main = ps.viewer === 'preview' ? '<div class="row between"><span class="wordmark">super.split<i class="wm-dot"></i></span><span class="pass-code">PASS ' + esc(tab.passCodes[pid]) + '</span></div>'
+    var main = ps.viewer === 'preview' ? '<div class="row between"><span class="wordmark">super.split</span><span class="pass-code">PASS ' + esc(tab.passCodes[pid]) + '</span></div>'
       : U.topbar('Pay ' + creatorOf(tab));
     var body = '', cta = '';
     var amt = M.fmt(share);
@@ -82,7 +82,7 @@ SS.screens = SS.screens || {};
       body = passCard(tab, pid, true) + '<div class="notice plain">' + I('heart', 20) + '<span>' + cname + ' waived your share. Nothing to pay.</span></div>';
       cta = U.ctaBar('<button class="btn-cta" data-a="passDone">Done</button>');
     } else if (step === 'expired') {
-      body = center(U.mascot('small'), 'This request has expired', 'Ask ' + cname + ' for a new one.', '<button class="btn-ghost" data-a="toast" data-t="Ask ' + cname + ' to resend it">Ask ' + cname + ' to resend</button>');
+      body = center(I('hourglass', 48, 'lime'), 'This request has expired', 'Ask ' + cname + ' for a new one.', '<button class="btn-ghost" data-a="toast" data-t="Ask ' + cname + ' to resend it">Ask ' + cname + ' to resend</button>');
     } else if (step === 'offline') {
       body = passCard(tab, pid, true) + center(I('wifioff', 40, 'amber-t'), "You're offline", 'Reconnect to pay ' + amt + '. Your Pass will wait.');
       cta = U.ctaBar('<button class="btn-cta" data-a="passRetry">Try again</button>');
@@ -100,8 +100,7 @@ SS.screens = SS.screens || {};
   // ---------- post-pay (friend side) ----------
   SS.screens.postpay = function () {
     var top = '';
-    var main = '<div style="position:relative;height:220px;overflow:hidden;margin:0 -20px"><div class="mascot-glow" style="right:-20px;top:20px;width:260px;height:220px"></div>' +
-      '<img class="mascot" style="position:absolute;right:-8px;top:0;width:190px" src="' + SS.assets.mascot + '" alt=""></div>' +
+    var main = '<div style="height:96px;display:grid;place-items:center">' + I('wand', 48, 'lime') + '</div>' +
       '<div class="col gap12"><span class="stamp stamp-paid stamp-big" style="align-self:flex-start">PAID \u2713</span>' +
       '<h1 style="font-size:32px;line-height:38px;letter-spacing:-.4px;font-weight:700">You\'re all set.</h1>' +
       '<p class="lav" style="font-size:16px;line-height:24px">Split your own bills with friends. Free, no daily limit, and everyone pays from their own UPI app.</p></div>';

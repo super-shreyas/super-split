@@ -96,7 +96,7 @@ SS.screens = SS.screens || {};
       '<span class="stamp stamp-settled stamp-big pop">SETTLED \u2713</span>' +
       '<h1 style="font-size:32px;line-height:38px;letter-spacing:-.4px;font-weight:700">Fully settled.<br><span class="lime" style="font-style:italic">Zero drama.</span></h1>' +
       (tab ? '<div class="font-dot hero-amt">' + U.dot(tot.collected) + '</div><p class="lav body-md">' + esc(tab.title) + ' \u2022 ' + tot.paidCount + ' paid' + (waivedN ? ' \u00B7 ' + waivedN + ' waived' : '') + '</p>' : '') +
-      '<img class="mascot small" src="' + SS.assets.mascot + '" alt="" style="margin-right:-60px;align-self:flex-end">' +
+      '<div style="align-self:center">' + I('wand', 48, 'lime') + '</div>' +
       '<button class="btn-cta" style="margin-top:8px" data-a="celebrateDone">Back to home</button></div>';
   };
   SS.onEnter.celebrate = function () { clearTimeout(SS._celT); SS._celT = setTimeout(function () { if (S.route.name === 'celebrate') { SS.act.celebrateDone(); SS.touch(); } }, 6000); };
@@ -116,6 +116,7 @@ SS.screens = SS.screens || {};
       else if (sh.type === 'payapp') body = payAppSheet();
       else if (sh.type === 'install') body = installSheet();
       else if (sh.type === 'joinhouse') body = joinHouseSheet();
+      else if (sh.type === 'simplify') body = simplifySheet();
       return '<div class="scrim" data-a="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + body + '</div>';
     }
   };
@@ -206,6 +207,16 @@ SS.screens = SS.screens || {};
     }).join('');
   }
 
+  function simplifySheet() {
+    var tr = M.simplify(SS.groupBalances());
+    var rows = tr.map(function (t) {
+      var verb = t.from === 'you' ? 'You pay ' : esc(SS.nameOf(t.from)) + ' pays ';
+      return '<div class="option" style="cursor:default"><span style="color:var(--lime)">' + I('arrow', 22) + '</span><span style="font-size:16px;font-weight:600">' + verb + esc(SS.nameOf(t.to)) + ' ' + M.fmt(t.paise) + '</span></div>';
+    }).join('');
+    return '<h2 style="font-size:22px;font-weight:700">Settle in ' + tr.length + (tr.length === 1 ? ' payment' : ' payments') + '</h2>' +
+      '<p class="lav body-md">A suggestion only. Nothing changes until people pay their own requests.</p><div class="col gap8">' + rows + '</div>' +
+      '<button class="btn-link" style="align-self:center" data-a="closeSheet">Close</button>';
+  }
   function profileSheet() {
     var iosHint = SS.pwa && SS.pwa.isIosSafari && !SS.pwa.standalone;
     var canInstall = SS.pwa && SS.pwa.canInstall;

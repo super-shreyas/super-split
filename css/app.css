@@ -28,7 +28,7 @@ input { font-family: inherit; color: inherit; }
 .bg-arcs { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .1; pointer-events: none; }
 .main { position: relative; z-index: 2; flex: 1; overflow-y: auto; overflow-x: hidden; padding: 20px 20px 24px; display: flex; flex-direction: column; gap: 16px; scrollbar-width: none; }
 .main::-webkit-scrollbar { display: none; }
-.main.has-dock { padding-bottom: 120px; }
+.main.has-dock { padding-bottom: calc(128px + env(safe-area-inset-bottom)); }
 .cta-bar { position: relative; z-index: 3; flex: none; padding: 12px 20px 28px; display: flex; flex-direction: column; gap: 12px; background: linear-gradient(180deg, rgba(9,9,13,0), rgba(9,9,13,.55) 40%); }
 
 /* ---------- type ---------- */
@@ -37,7 +37,6 @@ input { font-family: inherit; color: inherit; }
 .dot-sign { font-family: 'Space Grotesk', var(--ui); font-weight: 700; margin-right: 2px; }
 .comma-tight { letter-spacing: -.14em; margin-left: -.08em; margin-right: -.02em; }
 .wordmark { font-family: var(--head); font-weight: 700; font-size: 20px; letter-spacing: -.02em; text-transform: lowercase; display: inline-flex; align-items: baseline; }
-.wm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--lime); margin-left: 4px; }
 .label-up { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .lav { color: var(--lav); } .lime { color: var(--lime); } .amber-t { color: var(--amber-t); } .muted { color: var(--muted); }
 .sm { font-size: 12px; font-weight: 600; letter-spacing: .02em; }
@@ -246,24 +245,18 @@ input { font-family: inherit; color: inherit; }
 .notice.amber { background: rgba(245,158,11,.1); border: 1.5px solid var(--amber); color: #FDE68A; }
 .notice.lime { background: rgba(184,234,124,.1); border: 1.5px solid var(--lime); color: #E7F8CF; }
 .notice.plain { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); color: var(--lav); }
-.mascot { display: block; pointer-events: none; user-select: none; }
-.mascot.peek-r { position: absolute; right: -6px; width: 200px; }
-.mascot.small { width: 150px; }
-.mascot-stage { position: relative; height: 210px; overflow: hidden; border-radius: 22px; }
-.mascot-glow { position: absolute; pointer-events: none; background: radial-gradient(circle at 55% 48%, rgba(184,234,124,.34) 0%, rgba(109,40,217,.42) 44%, transparent 72%); filter: blur(28px); }
 
 /* splash */
 .splash-body { position: relative; z-index: 2; flex: 1; padding: 56px 20px 34px; display: flex; flex-direction: column; justify-content: space-between; }
 .splash-wm { font-family: var(--head); font-weight: 700; font-size: 24px; letter-spacing: -.02em; display: flex; align-items: baseline; }
 .splash-h { font-family: 'Space Grotesk', var(--ui); font-weight: 700; font-size: 56px; line-height: 1.02; letter-spacing: -.03em; margin-top: 32px; }
 .splash-h em { color: var(--lime); font-style: italic; }
-.splash-mascot { position: absolute; right: 0; top: 204px; width: 296px; z-index: 1; }
-.splash-glow { top: 210px; right: 0; width: 320px; height: 360px; }
 .brutalist-track { height: 32px; border-radius: 99px; padding: 4px; background: rgba(9,9,13,.65); border: 2px solid #000; box-shadow: 4px 4px 0 #000; overflow: hidden; }
 .lime-stripes { height: 100%; width: 0; border-radius: 99px; background-color: var(--lime); background-image: repeating-linear-gradient(-55deg, #B8EA7C, #B8EA7C 10px, #9FD362 10px, #9FD362 18px); transition: width 1.2s cubic-bezier(.3, .6, .2, 1); }
 .caption { color: rgba(255,255,255,.7); text-align: center; font-family: var(--mono); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; font-weight: 500; }
 
 /* ---------- sheets, toast, overlays ---------- */
+.scrim.still, .sheet.still { animation: none; }
 .scrim { position: absolute; inset: 0; background: rgba(5,3,15,.62); z-index: 40; animation: fadeIn .2s; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 41; border-radius: 28px 28px 0 0; padding: 10px 20px 28px; display: flex; flex-direction: column; gap: 14px; max-height: 92%; overflow-y: auto;
@@ -311,9 +304,8 @@ body.reduced *, body.reduced *::before, body.reduced *::after { animation-durati
 
 /* ---------- PWA: safe areas, update bar, installed mode ---------- */
 @media (max-width: 520px) {
-  .main { padding-top: max(20px, env(safe-area-inset-top)); }
+  .main { padding-top: calc(max(20px, env(safe-area-inset-top)) + 8px); }
   .cta-bar { padding-bottom: max(28px, calc(env(safe-area-inset-bottom) + 12px)); }
-  .main.has-dock { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
 }
 #update-bar { position: absolute; left: 12px; right: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 90; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: #1E1B4B; border: 2px solid #000; border-left: 6px solid var(--lime); font-size: 14px; font-weight: 600; }
 #update-bar span { flex: 1; }
@@ -380,3 +372,7 @@ a.option { color: inherit; text-decoration: none; }
 .vpa-suf { flex: none; font-size: 18px; font-weight: 600; color: var(--lime); }
 .handle-chip { min-height: 36px; padding: 0 12px; border-radius: 99px; font-size: 14px; color: var(--lav); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
 .handle-chip.on { color: #09090D; background: var(--lime); border-color: var(--lime); font-weight: 600; }
+
+/* solid strip behind the iOS status bar so scrolled content never shows through it */
+#status-strip { position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #09090D; z-index: 35; pointer-events: none; }
+#screen.canvas-home ~ #status-strip { background: #2E1065; }

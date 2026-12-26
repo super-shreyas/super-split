@@ -1,7 +1,6 @@
 /* Asset paths. build.py replaces these with inline data URIs for the single-file demo. */
 var SS = SS || {};
 SS.assets = {
-  mascot: 'assets/mascot.webp',
   you: 'assets/you.jpg',
   karan: 'assets/karan.jpg',
   priya: 'assets/priya.jpg'

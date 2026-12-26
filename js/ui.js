@@ -73,7 +73,7 @@ SS.ui = (function () {
   }
 
   function wordmark() {
-    return '<span class="wordmark">super.split<i class="wm-dot"></i></span>';
+    return '<span class="wordmark">super.split</span>';
   }
 
   // Slide control. data-done names the action to run at >= 80%.
@@ -86,10 +86,6 @@ SS.ui = (function () {
   }
 
   function ctaBar(inner) { return '<div class="cta-bar">' + inner + '</div>'; }
-
-  function mascot(cls) {
-    return '<img class="mascot ' + (cls || '') + '" src="' + SS.assets.mascot + '" alt="" draggable="false">';
-  }
 
   function arcs(extra) {
     return '<svg class="bg-arcs" viewBox="0 0 390 844" fill="none" aria-hidden="true">' +
@@ -117,7 +113,7 @@ SS.ui = (function () {
 
   return {
     esc: esc, dot: dot, ring: ring, avatar: avatar, avatarStack: avatarStack, statusBadge: statusBadge,
-    progress: progress, topbar: topbar, wordmark: wordmark, slide: slide, ctaBar: ctaBar, mascot: mascot,
+    progress: progress, topbar: topbar, wordmark: wordmark, slide: slide, ctaBar: ctaBar,
     arcs: arcs, dock: dock, offlineBanner: offlineBanner, installHint: installHint
   };
 })();

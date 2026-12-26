@@ -51,3 +51,20 @@ test('amounts shown are always well-formed rupee strings', () => {
   const bad = []; out.forEach(([l, h]) => { const t = h.replace(/Exact ₹/g, 'Exact').replace(/<[^>]+>/g, ''); for (const m of t.matchAll(/₹(?!\s|$)[^\s]{0,14}/g)) if (!/^₹[\d,]+(\.\d{1,2})?/.test(m[0])) bad.push(l + ':' + m[0]); });
   assert.deepEqual(bad.slice(0, 5), []);
 });
+
+// ---------- group page ----------
+test('group screen renders; balances sum to 0 and pairwise balances match your net', () => {
+  const h = load(), { SS } = h, S = SS.state;
+  SS.loadScenario('owed');
+  S.house = { code: 'ABC234', name: 'Flat' };
+  SS.sync.on = true; SS.sync.session = { uid: 'you' }; SS.sync.me = () => 'you';
+  SS.sync.members = Object.keys(S.tabs[0].shares).map(id => ({ id, name: SS.nameOf(id), upi: 'x@y' }));
+  const bal = SS.groupBalances();
+  assert.strictEqual(Object.values(bal).reduce((a, b) => a + b, 0), 0);
+  const pair = SS.sync.members.filter(m => m.id !== 'you').reduce((s, m) => s + SS.balanceWith(m.id), 0);
+  assert.strictEqual(pair, bal.you || 0);
+  S.route = { name: 'group', params: {} };
+  const html = SS.screens.group();
+  assert.ok(/Balances/.test(html) && /Activity/.test(html) && /Invite friends/.test(html) && !/undefined|NaN|\[object/.test(html));
+  assert.ok(/data-a="openGroup"/.test(SS.screens.home()));
+});
