@@ -229,6 +229,7 @@ test('older account with no number gets a one-time prompt; saving it links the a
 test('PWA with empty storage: mobile number alone signs in and shows every group; errors keep a Get started link', async () => {
   const st = memoryStore();
   const a = await phone(st, { mode: 'create', houseName: 'Flat', name: 'Asha', pin: '', vpa: 'asha@okaxis', phone: '9876543210' });
+  await new Promise((r) => setTimeout(r, 8));                      // distinct timestamps so "last" is deterministic
   await a.SS.sync.createGroup('Trip'); await tick();
   const fresh = load({ fetch: net(st) });                               // new device: empty localStorage, no session
   fresh.SS.state.joinForm = { mode: 'phone', name: '', phone: '', err: '', busy: false }; fresh.SS.state.route = { name: 'join', params: {} };
