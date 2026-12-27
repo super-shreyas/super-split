@@ -11,7 +11,7 @@ function net(store) {
     if (down) throw new TypeError('network');
     const [p, q] = path.split('?'); const body = o.body ? JSON.parse(o.body) : {}; const tok = String((o.headers || {}).Authorization || '').replace('Bearer ', '');
     let out, status = 200;
-    try { out = p === '/api/join' ? await svc.join(store, body, '9.9.9.9') : p === '/api/state' ? await svc.state(store, tok, q ? q.split('=')[1] : undefined) : await svc.op(store, tok, body); }
+    try { out = p === '/api/join' ? await svc.join(store, body, '9.9.9.9') : p === '/api/signin' ? await svc.signin(store, body, '9.9.9.9') : p === '/api/state' ? await svc.state(store, tok, q ? q.split('=')[1] : undefined) : await svc.op(store, tok, body); }
     catch (e) { status = e.status || 500; out = { error: e.message, code: e.code }; }
     return { ok: status < 400, status, json: async () => JSON.parse(JSON.stringify(out)) };
   };
@@ -223,4 +223,30 @@ test('older account with no number gets a one-time prompt; saving it links the a
   a.SS.input.pfPhone('12'); a.SS.act.phoneSubmit(); assert.strictEqual(a.S.phoneForm.err, 'Enter a 10-digit mobile number.');
   a.SS.input.pfPhone('9876543210'); a.SS.act.phoneSubmit(); await tick();
   assert.strictEqual(a.S.sheet, null); assert.strictEqual(a.S.user.phone, '9876543210'); assert.ok(a.SS.sync.hasPhone);
+});
+
+// ---------- sign in by mobile number (client) ----------
+test('PWA with empty storage: mobile number alone signs in and shows every group; errors keep a Get started link', async () => {
+  const st = memoryStore();
+  const a = await phone(st, { mode: 'create', houseName: 'Flat', name: 'Asha', pin: '', vpa: 'asha@okaxis', phone: '9876543210' });
+  await a.SS.sync.createGroup('Trip'); await tick();
+  const fresh = load({ fetch: net(st) });                               // new device: empty localStorage, no session
+  fresh.SS.state.joinForm = { mode: 'phone', name: '', phone: '', err: '', busy: false }; fresh.SS.state.route = { name: 'join', params: {} };
+  const html = fresh.SS.screens.join();
+  assert.ok(/Welcome back/.test(html) && /id="jf-phone"/.test(html) && /enterkeyhint="go"/.test(html));
+  assert.ok(!/jf-house|jf-name|jf-vpa|handle-chip|optional/i.test(html), 'only the mobile number field');
+  assert.ok(/Sign in with a group code/.test(html) && /New here\? Get started/.test(html));
+  fresh.SS.input.jfPhone('12'); fresh.SS.act.joinSubmit(); assert.strictEqual(fresh.SS.state.joinForm.err, 'Enter a 10-digit mobile number.');
+  fresh.SS.input.jfPhone('9000000077'); fresh.SS.act.joinSubmit(); await tick();
+  assert.strictEqual(fresh.SS.state.joinForm.errCode, 'noaccount'); assert.ok(/No account for this number/.test(fresh.SS.state.joinForm.err));
+  assert.ok(/data-m="create">Get started</.test(fresh.SS.screens.join()));
+  fresh.SS.input.jfPhone('9876543210'); fresh.SS.act.joinSubmit(); await tick();
+  const S = fresh.SS.state;
+  assert.ok(fresh.SS.sync.on && S.route.name === 'home' && S.house.name === 'Trip');
+  assert.strictEqual(fresh.SS.sync.houses().length, 2);
+  assert.ok(/Welcome back, Asha/.test(S.toast.text));
+  const other = fresh.SS.sync.houses().filter((h) => h.house !== S.house.code)[0];
+  fresh.SS.act.switchHouse({ h: other.house }); await tick();
+  assert.strictEqual(S.house.code, other.house); assert.ok(S.house.name !== 'Trip');
+  assert.ok(/data-m="phone"/.test((() => { const x = load(); x.SS.state.joinForm = { mode: 'create', name: '', phone: '', vpa: '', vpaMode: 'phone', err: '', busy: false }; return x.SS.screens.join(); })()), 'welcome screen links to phone sign-in');
 });

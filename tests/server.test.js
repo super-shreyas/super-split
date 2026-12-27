@@ -232,3 +232,33 @@ test('setPhone on an existing account links its group under one identity', async
   assert.strictEqual((await svc.state(st, old.token)).hasPhone, true);
   assert.ok(gid);
 });
+
+// ---------- sign in by mobile number ----------
+test('signin: a token for every group of that number; unknown numbers get nothing', async () => {
+  const st = memoryStore(), a = await mkHouse(st, 'Flat', '9876543210', 'Asha');
+  const bee = await svc.join(st, { mode: 'join', house: a.house, name: 'Bee', pin: '', phone: '9123456780' }, '4.4.4.4');
+  await new Promise((r) => setTimeout(r, 8));
+  const g2 = await svc.join(st, { mode: 'create', houseName: 'Trip', name: 'Asha', pin: '', phone: '9876543210' }, '4.4.4.4');
+  await new Promise((r) => setTimeout(r, 8));
+  const r = await svc.signin(st, { phone: '+91 98765 43210' }, '10.0.0.1');
+  assert.deepEqual(r.houses.map((h) => h.house).sort(), [a.house, g2.house].sort());
+  assert.strictEqual(r.last, g2.house, 'most recent activity first');       // Trip was created after Flat
+  for (const h of r.houses) { const s = await svc.state(st, h.token); assert.strictEqual(s.house, h.house); assert.strictEqual(s.me, h.uid); }
+  assert.ok(r.houses.find((h) => h.house === a.house).members.some((m) => m.name === 'Bee'));
+  await svc.op(st, bee.token, { op: 'create', tab: { id: 't_si01', title: 'X', totalPaise: 1000, mode: 'equal', shares: { [bee.uid]: 500, [a.uid]: 500 } } });
+  assert.strictEqual((await svc.signin(st, { phone: '9876543210' }, '10.0.0.2')).last, a.house, 'activity moves the last group');
+  await fail(svc.signin(st, { phone: '9000000099' }, '10.0.0.3'), 404, 'noaccount');
+  await fail(svc.signin(st, { phone: '123' }, '10.0.0.3'), 400, 'phone');
+  assert.ok(!JSON.stringify(r).includes('9876543210') && !JSON.stringify(r).includes('9123456780'));
+});
+test('signin: 11th attempt in 10 minutes is 429 (per phone and per IP); legacy members without a number cannot use it', async () => {
+  const st = memoryStore(), a = await mkHouse(st, 'Flat', '9876543210', 'Asha');
+  for (let i = 0; i < 10; i++) await svc.signin(st, { phone: '9876543210' }, '10.1.1.' + i);
+  await fail(svc.signin(st, { phone: '9876543210' }, '10.1.1.99'), 429, 'rate');                  // per phone, different IP
+  for (let i = 0; i < 10; i++) await svc.signin(st, { phone: '9000000001' }, '10.2.2.2').catch(() => { });
+  await fail(svc.signin(st, { phone: '9000000002' }, '10.2.2.2'), 429, 'rate');                   // per IP, different phone
+  const st2 = memoryStore(), l = await mkHouse(st2, 'Old', '9876543210', 'Asha');                    // legacy: no number on file
+  const key = 'h:' + l.house + ':m', rec = J((await st2.hgetall(key))[l.uid]); delete rec.phone; delete rec.gid;
+  await st2.hset(key, l.uid, JSON.stringify(rec)); await st2.del('ph:9876543210');
+  await fail(svc.signin(st2, { phone: '9876543210' }, '10.3.3.3'), 404, 'noaccount');
+});

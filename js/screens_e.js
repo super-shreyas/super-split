@@ -28,25 +28,27 @@ SS.screens = SS.screens || {};
   }
 
   SS.screens.join = function () {
-    var f = S.joinForm, create = f.mode === 'create', signin = f.mode === 'signin';
+    var f = S.joinForm, create = f.mode === 'create', signin = f.mode === 'signin', byPhone = f.mode === 'phone';
     function field(id, label, val, attrs) {
       return '<label class="col gap8"><span class="label-up">' + label + '</span><input id="' + id + '" class="note-input" style="text-align:left" value="' + esc(val) + '" ' + attrs + '></label>';
     }
     var main = '<div class="row between" style="padding-top:8px">' + U.wordmark() + '</div>' +
-      '<h1 style="font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.5px">' + (create ? 'Split bills. Get paid back.' : signin ? 'Welcome back' : 'Join a group') + '</h1>' +
-      '<p class="lav body-md" style="margin-top:-6px">' + (create ? 'Add friends, split the bill. They pay from any UPI app.' : signin ? 'Enter your group code and the name you joined with.' : 'Enter the group code your friend shared.') + '</p>' +
-      (create ? '' : field('jf-house', 'Group code', f.house, 'data-input="jfHouse" maxlength="6" placeholder="ABC234" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"')) +
-      field('jf-name', 'Your name', f.name, 'data-input="jfName" maxlength="20" placeholder="Your name" autocapitalize="words" autocomplete="off"') +
-      (signin ? '' : field('jf-phone', 'Mobile number', f.phone, 'data-input="jfPhone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel-national" enterkeyhint="next"')) +
-      vpaField(f, signin) +
+      '<h1 style="font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.5px">' + (create ? 'Split bills. Get paid back.' : (signin || byPhone) ? 'Welcome back' : 'Join a group') + '</h1>' +
+      '<p class="lav body-md" style="margin-top:-6px">' + (create ? 'Add friends, split the bill. They pay from any UPI app.' : byPhone ? 'Enter the mobile number you signed up with.' : signin ? 'Enter your group code and the name you joined with.' : 'Enter the group code your friend shared.') + '</p>' +
+      (create || byPhone ? '' : field('jf-house', 'Group code', f.house, 'data-input="jfHouse" maxlength="6" placeholder="ABC234" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"')) +
+      (byPhone ? '' : field('jf-name', 'Your name', f.name, 'data-input="jfName" maxlength="20" placeholder="Your name" autocapitalize="words" autocomplete="off"')) +
+      (signin ? '' : field('jf-phone', 'Mobile number', f.phone, 'data-input="jfPhone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel-national" enterkeyhint="' + (byPhone ? 'go' : 'next') + '"')) +
+      (signin || byPhone ? '' : vpaField(f)) +
       (f.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(f.err) + '</span></div>' : '') +
       (f.errCode === 'noname' ? '<button class="btn-ghost" data-a="joinAsNew">Join as new</button>' : '') +
+      (f.errCode === 'noaccount' ? '<button class="btn-link" style="align-self:flex-start;min-height:0;padding:0" data-a="joinMode" data-m="create">Get started</button>' : '') +
 '';
     var link = function (m, t) { return '<button class="btn-link" style="align-self:center" data-a="joinMode" data-m="' + m + '">' + t + '</button>'; };
-    var cta = U.ctaBar('<button class="btn-cta" data-a="joinSubmit"' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'Please wait\u2026' : (create ? 'Get started' : signin ? 'Sign in' : 'Join group') + ' ' + I('arrow', 20)) + '</button>' +
+    var cta = U.ctaBar('<button class="btn-cta" data-a="joinSubmit"' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'Please wait\u2026' : (create ? 'Get started' : (signin || byPhone) ? 'Sign in' : 'Join group') + ' ' + I('arrow', 20)) + '</button>' +
       (create ? '' : link('create', 'New here? Get started')) +
-      (f.mode === 'join' ? '' : link('join', 'Join with a group code')) +
-      (signin ? '' : link('signin', 'Already use super.split? Sign in')));
+      (create ? link('join', 'Join with a group code') : '') +
+      (byPhone ? '' : link('phone', create || f.mode === 'join' ? 'Already use super.split? Sign in' : 'Sign in with mobile number')) +
+      (byPhone ? '<button class="btn-link" style="align-self:center;min-height:0;font-size:13px;opacity:.8" data-a="joinMode" data-m="signin">No mobile number saved? Sign in with a group code</button>' : ''));
     return SS.shell({ main: main, cta: cta });
   };
 
@@ -85,6 +87,15 @@ SS.screens = SS.screens || {};
   act.vpaHandle = function (d) { var f = S.joinForm; f.vpaHandle = d.h; composeVpa(f); };
   act.joinSubmit = function () {
     var f = S.joinForm; f.err = ''; f.errCode = '';
+    if (f.mode === 'phone') {                                  // sign in by mobile number only
+      if (!/^[6-9]\d{9}$/.test(f.phone)) { f.err = 'Enter a 10-digit mobile number.'; return; }
+      f.busy = true;
+      SS.sync.signinPhone(f.phone).then(function (d) {
+        f.busy = false; S.stack = []; S.route = { name: 'home', params: {} };
+        SS.toast('Welcome back, ' + d.name); SS.touch();
+      }, function (e) { f.busy = false; f.err = e.message || 'Could not connect.'; f.errCode = e.code || ''; SS.touch(); });
+      return;
+    }
     if (f.name.trim().length < 2) f.err = 'Enter your name.';
     else if (f.mode !== 'create' && !/^[A-Z0-9]{6}$/.test(f.house)) f.err = 'Group code is 6 characters.';
     else if (f.mode !== 'signin' && !/^[6-9]\d{9}$/.test(f.phone)) f.err = 'Enter a 10-digit mobile number.';

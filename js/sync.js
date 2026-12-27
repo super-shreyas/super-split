@@ -38,6 +38,17 @@ var SS = SS || {};
     Y.members = list.slice();
     list.forEach(function (m) { SS.PEOPLE[m.id] = { name: m.name, upi: m.upi, placeholder: !!m.placeholder }; if (m.id === Y.me()) { S.user.name = m.name; S.user.vpa = m.upi; } });
   }
+  // Sign in by mobile number: the server hands back a token for every group this number is in.
+  Y.signinPhone = function (phone) {
+    return api('/api/signin', { phone: phone }, false).then(function (d) {
+      var last = d.houses.filter(function (h) { return h.house === d.last; })[0] || d.houses[0];
+      d.houses.filter(function (h) { return h !== last; }).concat([last]).forEach(function (h) { Y.remember({ house: h.house, houseName: h.houseName, token: h.token, uid: h.uid }); });
+      Y.session = { token: last.token, uid: last.uid, house: last.house, houseName: last.houseName }; Y.on = true; Y.v = null;
+      lsSet(SKEY, JSON.stringify(Y.session));
+      S.user.name = last.name; S.user.vpa = last.vpa; S.user.phone = phone; Y.hasPhone = true; S.user.onboarded = true; S.demo = false; S.tabs = []; S.house = { code: last.house, name: last.houseName };
+      applyMembers(last.members); Y.start(); return { name: last.name, houses: d.houses.length };
+    });
+  };
   Y.login = function (f) {
     return api('/api/join', { mode: f.mode === 'create' ? 'create' : 'join', signin: f.mode === 'signin', house: f.house, houseName: f.houseName, name: f.name, pin: f.pin, vpa: f.vpa, phone: f.phone }, false).then(function (d) {
       Y.session = { token: d.token, uid: d.uid, house: d.house, houseName: d.houseName }; Y.on = true; Y.v = null;
