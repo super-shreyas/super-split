@@ -119,11 +119,26 @@ SS.screens = SS.screens || {};
         return '<div class="squad-item"><span class="av-wrap">' + U.avatar(p, 48, 'lime') + '<button class="remove-badge" data-a="rmSquad" data-pid="' + p + '" aria-label="Remove ' + esc(SS.nameOf(p)) + '">' + I('x', 12) + '</button></span><span class="trunc" style="max-width:56px">' + esc(SS.nameOf(p)) + '</span></div>';
       }).join('') + '</div>';
     }
+    if (syncOn) main += '<h2 class="label-up">In this group</h2>';
     main += '<div class="col gap8">' + (contacts.length ? contacts.map(function (p) {
-      var on = d.squad.indexOf(p) !== -1;
+      var on = d.squad.indexOf(p) !== -1, inv = SS.PEOPLE[p] && SS.PEOPLE[p].placeholder;
       return '<button class="contact-row' + (on ? ' on' : '') + '" data-a="toggleFriend" data-pid="' + p + '">' + U.avatar(p, 44, on ? 'lime' : 'purple') +
-        '<span class="grow" style="font-size:16px;font-weight:600">' + esc(SS.nameOf(p)) + '</span><span class="check' + (on ? ' on' : '') + '">' + I('check', 16) + '</span></button>';
+        '<span class="grow" style="font-size:16px;font-weight:600">' + esc(SS.nameOf(p)) + (inv ? ' <span class="pill pill-pending" style="font-size:11px;margin-left:6px">Invited</span>' : '') + '</span><span class="check' + (on ? ' on' : '') + '">' + I('check', 16) + '</span></button>' +
+        (inv ? '<button class="btn-link" style="align-self:flex-start;min-height:0;padding:0 0 0 58px;font-size:14px" data-a="inviteInvited" data-pid="' + p + '">Invite on WhatsApp</button>' : '');
     }).join('') : '<p class="lav body-md center" style="padding:16px">No one else is in this group yet. Invite a friend below.</p>') + '</div>';
+    if (syncOn) {
+      var ppl = (SS.sync.people || []).filter(function (x) { return !q || x.name.toLowerCase().indexOf(q) !== -1; });
+      if (ppl.length) main += '<div class="col gap8"><h2 class="label-up">From your other groups</h2>' + ppl.map(function (x) {
+        return '<button class="contact-row" data-a="addPerson" data-ref="' + esc(x.ref) + '">' + I('userplus', 22, 'lav') + '<span class="grow" style="font-size:16px;font-weight:600">' + esc(x.name) + '</span><span class="sm lime">Add</span></button>';
+      }).join('') + '</div>';
+      var ab = S.addByNum = S.addByNum || { name: '', phone: '', err: '', busy: false };
+      main += '<div class="col gap8"><h2 class="label-up">Add by number</h2>' +
+        '<input id="ab-name" class="note-input" style="text-align:left" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Name" value="' + esc(ab.name) + '" data-input="abName" aria-label="Their name" enterkeyhint="next">' +
+        '<div class="row gap8"><input id="ab-phone" class="note-input" style="text-align:left;flex:1" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10-digit mobile number" value="' + esc(ab.phone) + '" data-input="abPhone" aria-label="Their mobile number" enterkeyhint="done">' +
+        '<button class="btn-ghost" data-a="addByNumber"' + (ab.busy ? ' disabled' : '') + '>' + I('userplus', 18) + 'Add</button></div>' +
+        (ab.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(ab.err) + '</span></div>' : '') +
+        '<p class="lav sm">If they are not on super.split yet, they show as Invited and can still be in your split.</p></div>';
+    }
     if (syncOn) main += '<div class="col gap8"><h2 class="label-up">Someone missing?</h2><button class="btn-ghost" data-a="inviteShare">' + I('userplus', 18) + 'Invite to ' + esc(S.house ? S.house.name : 'your group') + '</button></div>';
     else main += '<div class="col gap8"><h2 class="label-up">Add a friend</h2><div class="row gap8"><input id="guest-num" class="note-input" style="text-align:left;flex:1" maxlength="20" autocapitalize="words" autocomplete="off" value="' + esc(d.guestNum || '') + '" placeholder="Name" data-input="guest" aria-label="Flatmate name">' +
       '<button class="btn-ghost" data-a="addGuest">' + I('userplus', 18) + 'Add</button></div><p class="lav sm">They get a link to pay you. No app or contact access needed. Saved for next time.</p></div>';

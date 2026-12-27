@@ -3,6 +3,7 @@ const test = require('node:test'), assert = require('node:assert');
 const load = require('./harness');
 const { memoryStore } = require('../lib/db'), svc = require('../lib/service');
 
+let phoneN = 0; const nextPhone = () => '97654' + String(10000 + ++phoneN);
 const tick = async (n = 12) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
 function net(store) {
   let down = false;
@@ -19,7 +20,7 @@ function net(store) {
 }
 async function phone(store, form) {
   const f = net(store), h = load({ fetch: f }), { SS } = h; SS.sync.__store = store;
-  SS.state.joinForm = { err: '', busy: false, ...form };
+  SS.state.joinForm = { err: '', busy: false, ...(form.mode !== 'signin' && !form.phone ? { phone: nextPhone() } : {}), ...form };
   SS.state.route = { name: 'join', params: {} };
   SS.act.joinSubmit(); await tick();
   return { ...h, f, S: SS.state, poll: async () => { await SS.sync.poll(true); await tick(); } };
@@ -154,7 +155,7 @@ test('sign in: existing name works without a UPI ID; unknown name is refused and
   const no = await phone(st, { mode: 'signin', house: code, name: 'Ashaa', pin: '', vpa: '' });
   assert.ok(!no.SS.sync.on && no.S.joinForm.errCode === 'noname' && /couldn't find that name/i.test(no.S.joinForm.err));
   assert.ok(/data-a="joinAsNew"/.test(no.SS.screens.join()));
-  assert.strictEqual((await svc.join(st, { mode: 'join', house: code, name: 'Ashaa', vpa: 'ashaa@okaxis' }, '9.9.9.9')).members.length, 2); // joining as new still works
+  assert.strictEqual((await svc.join(st, { mode: 'join', house: code, name: 'Ashaa', vpa: 'ashaa@okaxis', phone: nextPhone() }, '9.9.9.9')).members.length, 2); // joining as new still works
   no.SS.act.joinAsNew(); assert.strictEqual(no.S.joinForm.mode, 'join');
 });
 
@@ -167,4 +168,59 @@ test('create group: becomes the active group, remembered, tabs reset; empty name
   assert.ok(p.S.house.code !== first && p.S.house.name === 'Goa trip' && p.S.sheet === null && p.SS.sync.houses().length === 2);
   assert.ok(p.SS.screens.home().includes('Goa trip') && p.SS.screens.home().includes('Asha&#39;s group'));
   assert.ok(p.SS.act.openGroupRow({ h: first }) === undefined && p.S.house.code === first && p.S.route.name === 'group');
+});
+
+// ---------- people across groups (client) ----------
+test('onboarding asks for a mobile number: UPI digits mirror into it until typed over; bad number refused', async () => {
+  const h = load(), { SS } = h, S = SS.state;
+  S.joinForm = { mode: 'create', name: 'Asha', pin: '', house: '', houseName: '', vpa: '', vpaMode: 'phone', vpaLocal: '', vpaHandle: 'ybl', vpaOther: '', phone: '', err: '', busy: false };
+  assert.ok(/Mobile number/.test(SS.screens.join()) && /inputmode="numeric" maxlength="10"/.test(SS.screens.join()));
+  SS.input.jfVpaLocal('9876543210'); assert.strictEqual(S.joinForm.phone, '9876543210');
+  SS.input.jfPhone('9123456780'); SS.input.jfVpaLocal('9876543211'); assert.strictEqual(S.joinForm.phone, '9123456780', 'typed phone is not overwritten');
+  S.joinForm.phone = '12345'; SS.act.joinSubmit(); assert.strictEqual(S.joinForm.err, 'Enter a 10-digit mobile number.');
+  S.joinForm.mode = 'signin'; assert.ok(!/id="jf-phone"/.test(SS.screens.join()), 'sign in does not ask for it');
+});
+test('add by number + from your other groups: invited badge, auto-join notice, membership remembered', async () => {
+  const st = memoryStore();
+  const a = await phone(st, { mode: 'create', houseName: 'Flat', name: 'Asha', pin: '', vpa: 'asha@okaxis', phone: '9876543210' });
+  const b = await phone(st, { mode: 'create', houseName: 'Goa', name: 'Bee', pin: '', vpa: 'bee@okaxis', phone: '9123456780' });
+  a.SS.state.draft = a.SS.newDraft(); a.SS.state.route = { name: 'friends', params: {} };
+  let html = a.SS.screens.friends();
+  assert.ok(/Add by number/.test(html) && /In this group/.test(html));
+  // a stranger: placeholder, shown as Invited with a WhatsApp invite
+  a.SS.input.abName('Karan'); a.SS.input.abPhone('+91 99887 76655'); assert.strictEqual(a.S.addByNum.phone, '9988776655');
+  a.SS.act.addByNumber(); await tick();
+  html = a.SS.screens.friends();
+  assert.ok(/Invited/.test(html) && /Invite on WhatsApp/.test(html) && !html.includes('9988776655'));
+  assert.ok(a.S.draft.squad.length === 2, 'added person is selected for the split');
+  // someone already on super.split in another group: auto-joined, they are told
+  a.S.addByNum = { name: 'Bee', phone: '9123456780', err: '', busy: false }; a.SS.act.addByNumber(); await tick();
+  await b.poll();
+  assert.ok(b.SS.sync.houses().some((x) => x.house === a.S.house.code), 'membership token stored');
+  assert.ok(/added you to/.test(b.S.toast && b.S.toast.text) && /Asha/.test(b.S.toast.text));
+  b.SS.act.switchHouse({ h: a.S.house.code }); await tick(); assert.strictEqual(b.S.house.code, a.S.house.code);
+});
+test('from your other groups: tap adds them to this group', async () => {
+  const st = memoryStore();
+  const a = await phone(st, { mode: 'create', houseName: 'Flat', name: 'Asha', pin: '', vpa: 'asha@okaxis', phone: '9876543210' });
+  const c = await phone(st, { mode: 'join', house: a.S.house.code, name: 'Cy', pin: '', vpa: 'cy@ybl', phone: '9234567801' });
+  a.SS.sync.createGroup('Trip'); await tick(); await a.poll();
+  assert.strictEqual(a.S.house.name, 'Trip');
+  assert.deepEqual(a.SS.sync.people.map((p) => p.name), ['Cy']);
+  a.SS.state.draft = a.SS.newDraft(); a.SS.state.route = { name: 'friends', params: {} };
+  assert.ok(/From your other groups/.test(a.SS.screens.friends()));
+  a.SS.act.addPerson({ ref: a.SS.sync.people[0].ref }); await tick(); await a.poll();
+  assert.ok(a.SS.sync.members.some((m) => m.name === 'Cy'));
+  assert.ok(!/From your other groups/.test(a.SS.screens.friends()));
+});
+test('older account with no number gets a one-time prompt; saving it links the account', async () => {
+  const st = memoryStore();
+  const a = await phone(st, { mode: 'create', houseName: 'Flat', name: 'Asha', pin: '', vpa: 'asha@okaxis', phone: '9876543210' });
+  const key = 'h:' + a.S.house.code + ':m', rec = JSON.parse((await st.hgetall(key))[a.SS.sync.me()]);
+  delete rec.phone; delete rec.gid; await st.hset(key, a.SS.sync.me(), JSON.stringify(rec));
+  await a.poll();
+  assert.strictEqual(a.S.sheet && a.S.sheet.type, 'phone'); assert.ok(/Add your mobile number/.test(a.SS.sheets.render()));
+  a.SS.input.pfPhone('12'); a.SS.act.phoneSubmit(); assert.strictEqual(a.S.phoneForm.err, 'Enter a 10-digit mobile number.');
+  a.SS.input.pfPhone('9876543210'); a.SS.act.phoneSubmit(); await tick();
+  assert.strictEqual(a.S.sheet, null); assert.strictEqual(a.S.user.phone, '9876543210'); assert.ok(a.SS.sync.hasPhone);
 });

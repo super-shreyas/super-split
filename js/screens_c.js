@@ -118,6 +118,7 @@ SS.screens = SS.screens || {};
       else if (sh.type === 'joinhouse') body = joinHouseSheet();
       else if (sh.type === 'simplify') body = simplifySheet();
       else if (sh.type === 'creategroup') body = createGroupSheet();
+      else if (sh.type === 'phone') body = phoneSheet();
       return '<div class="scrim" data-a="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + body + '</div>';
     }
   };
@@ -158,7 +159,7 @@ SS.screens = SS.screens || {};
   }
   function paidBySheet() {
     var d = S.draft; if (!d) return '';
-    return '<h2 style="font-size:20px;font-weight:700">Who paid the bill?</h2><div class="col gap8">' + d.squad.map(function (pid) {
+    return '<h2 style="font-size:20px;font-weight:700">Who paid the bill?</h2><div class="col gap8">' + d.squad.filter(function (pid) { return !(SS.PEOPLE[pid] && SS.PEOPLE[pid].placeholder); }).map(function (pid) {
       return '<button class="option' + (d.payerId === pid ? ' on' : '') + '" data-a="setPayer" data-pid="' + pid + '">' + U.avatar(pid, 40, d.payerId === pid ? 'lime' : 'purple') +
         '<span style="font-size:16px;font-weight:600">' + esc(SS.nameOf(pid)) + '</span><i class="radio"></i></button>';
     }).join('') + '</div><button class="btn-link" style="align-self:center" data-a="closeSheet">Close</button>';
@@ -201,6 +202,14 @@ SS.screens = SS.screens || {};
       '<button class="btn-link" style="align-self:center" data-a="closeSheet">Cancel</button>';
   }
 
+  function phoneSheet() {
+    var f = S.phoneForm || {};
+    return '<div class="col gap12"><h2 style="font-size:22px;line-height:28px;font-weight:700">Add your mobile number</h2><p class="lav body-md">So friends can add you to their groups, and you can keep one identity everywhere.</p></div>' +
+      '<input id="pf-phone" class="note-input" style="text-align:left" value="' + esc(f.phone || '') + '" data-input="pfPhone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel-national" enterkeyhint="done" aria-label="Mobile number">' +
+      (f.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(f.err) + '</span></div>' : '') +
+      '<button class="btn-cta" data-a="phoneSubmit"' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'Please wait\u2026' : 'Save') + '</button>' +
+      '<button class="btn-link" style="align-self:center" data-a="closeSheet">Not now</button>';
+  }
   function createGroupSheet() {
     var c = S.createGroup || {};
     return '<div class="col gap12"><h2 style="font-size:22px;line-height:28px;font-weight:700">Create group</h2><p class="lav body-md">Bills stay separate in each group. Invite friends with its code.</p></div>' +

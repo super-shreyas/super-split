@@ -3,7 +3,7 @@ var SS = SS || {};
 SS.screens = SS.screens || {};
 (function () {
   var S = SS.state, U = SS.ui, I = SS.icon, esc = U.esc;
-  S.joinForm = S.joinForm || { mode: 'create', name: '', pin: '', house: '', houseName: '', vpa: '', vpaMode: 'phone', vpaLocal: '', vpaHandle: '', vpaOther: '', err: '', busy: false };
+  S.joinForm = S.joinForm || { mode: 'create', name: '', phone: '', pin: '', house: '', houseName: '', vpa: '', vpaMode: 'phone', vpaLocal: '', vpaHandle: '', vpaOther: '', err: '', busy: false };
 
   // UPI ID = id + "@" + handle. Picking the handle from chips means "@" is never typed, and a
   // mobile-number ID gets a pure number pad (no switching keyboards mid-ID).
@@ -37,6 +37,7 @@ SS.screens = SS.screens || {};
       '<p class="lav body-md" style="margin-top:-6px">' + (create ? 'Add friends, split the bill. They pay from any UPI app.' : signin ? 'Enter your group code and the name you joined with.' : 'Enter the group code your friend shared.') + '</p>' +
       (create ? '' : field('jf-house', 'Group code', f.house, 'data-input="jfHouse" maxlength="6" placeholder="ABC234" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"')) +
       field('jf-name', 'Your name', f.name, 'data-input="jfName" maxlength="20" placeholder="Your name" autocapitalize="words" autocomplete="off"') +
+      (signin ? '' : field('jf-phone', 'Mobile number', f.phone, 'data-input="jfPhone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel-national" enterkeyhint="next"')) +
       vpaField(f, signin) +
       (f.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(f.err) + '</span></div>' : '') +
       (f.errCode === 'noname' ? '<button class="btn-ghost" data-a="joinAsNew">Join as new</button>' : '') +
@@ -54,6 +55,9 @@ SS.screens = SS.screens || {};
   act.joinAsNew = function () { S.joinForm.mode = 'join'; S.joinForm.err = ''; S.joinForm.errCode = ''; };
   SS.input.jfName = function (v) { S.joinForm.name = v; };
   SS.input.jfPin = function (v) { S.joinForm.pin = String(v).replace(/\D/g, '').slice(0, 4); };
+  // Digits only; a pasted +91 / 91 / 0 prefix is dropped (same rule as the server).
+  function cleanPhone(v) { var d = String(v).replace(/\D/g, ''); if (d.length === 12 && d.indexOf('91') === 0) d = d.slice(2); else if (d.length === 11 && d.charAt(0) === '0') d = d.slice(1); return d.slice(0, 10); }
+  SS.input.jfPhone = function (v) { var f = S.joinForm; f.phone = cleanPhone(v); f.phoneMirrored = false; return f.phone; };
   SS.input.jfHouse = function (v) { S.joinForm.house = String(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
   SS.input.jfHouseName = function (v) { S.joinForm.houseName = v; };
   function preview(f) {
@@ -64,7 +68,13 @@ SS.screens = SS.screens || {};
   SS.input.jfVpaLocal = function (v) {
     var f = S.joinForm;
     f.vpaLocal = f.vpaMode === 'id' ? String(v).replace(/[^a-zA-Z0-9.\-_]/g, '').slice(0, 40) : String(v).replace(/\D/g, '').slice(0, 10);
-    composeVpa(f); preview(f); return f.vpaLocal;
+    composeVpa(f); preview(f);
+    // A mobile-number UPI ID doubles as the phone field until they type one themselves.
+    if (f.vpaMode !== 'id' && (!f.phone || f.phoneMirrored)) {
+      f.phone = f.vpaLocal; f.phoneMirrored = true;
+      var pe = typeof document !== 'undefined' && document.getElementById('jf-phone'); if (pe) pe.value = f.phone;
+    }
+    return f.vpaLocal;
   };
   SS.input.jfHandleOther = function (v) {
     var f = S.joinForm;
@@ -77,6 +87,7 @@ SS.screens = SS.screens || {};
     var f = S.joinForm; f.err = ''; f.errCode = '';
     if (f.name.trim().length < 2) f.err = 'Enter your name.';
     else if (f.mode !== 'create' && !/^[A-Z0-9]{6}$/.test(f.house)) f.err = 'Group code is 6 characters.';
+    else if (f.mode !== 'signin' && !/^[6-9]\d{9}$/.test(f.phone)) f.err = 'Enter a 10-digit mobile number.';
     else if (f.mode !== 'signin' && !SS.link.isVpa(f.vpa)) f.err = 'Add your mobile number or UPI ID, then choose your bank.';
     if (f.err) return;
     f.busy = true;
@@ -99,10 +110,11 @@ SS.screens = SS.screens || {};
   act.joinHouseSubmit = function () {
     var j = S.joinHouse; j.err = '';
     if (!/^[A-Z0-9]{6}$/.test(j.code)) j.err = 'Group code is 6 characters.';
+    if (!j.err && !S.user.phone) { j.err = 'Add your mobile number first.'; S.phoneForm = { phone: '', err: '', busy: false }; S.sheet = { type: 'phone' }; return; }
     if (!j.err && SS.sync.queue.length) j.err = 'Still syncing. Try again in a moment.';
     if (j.err) return;
     j.busy = true;
-    SS.sync.login({ mode: 'join', house: j.code, name: S.user.name, pin: '', vpa: S.user.vpa }).then(function (d) {
+    SS.sync.login({ mode: 'join', house: j.code, name: S.user.name, pin: '', vpa: S.user.vpa, phone: S.user.phone }).then(function (d) {
       j.busy = false; S.sheet = null; S.stack = []; S.route = { name: 'home', params: {} };
       SS.toast('Joined ' + d.houseName); SS.touch();
     }, function (e) { j.busy = false; j.err = e.message || 'Could not connect.'; SS.touch(); });
@@ -118,7 +130,21 @@ SS.screens = SS.screens || {};
     SS.sync.createGroup(nm).then(function () {
       c.busy = false; S.sheet = null; S.stack = []; S.route = { name: 'home', params: {} };
       SS.toast('Group created'); SS.touch();
-    }, function (e) { c.busy = false; c.err = e.message || 'Could not connect.'; SS.touch(); });
+    }, function (e) {
+      c.busy = false; c.err = e.message || 'Could not connect.';
+      if (e.code === 'phone') { S.phoneForm = { phone: '', err: '', busy: false }; S.sheet = { type: 'phone' }; }
+      SS.touch();
+    });
+  };
+  // "Add your mobile number" (one-time prompt for older accounts, and when an action needs it).
+  S.phoneForm = S.phoneForm || { phone: '', err: '', busy: false };
+  SS.input.pfPhone = function (v) { var c = cleanPhone(v); S.phoneForm.phone = c; return c; };
+  act.phoneSubmit = function () {
+    var f = S.phoneForm; f.err = '';
+    if (!/^[6-9]\d{9}$/.test(f.phone)) { f.err = 'Enter a 10-digit mobile number.'; return; }
+    f.busy = true;
+    SS.sync.setPhone(f.phone).then(function () { f.busy = false; S.sheet = null; SS.toast('Mobile number saved'); SS.touch(); },
+      function (e) { f.busy = false; f.err = e.message || 'Could not connect.'; SS.touch(); });
   };
   // Home: tap a group = make it active (if it isn't) and open its page.
   act.openGroupRow = function (d) {
@@ -128,6 +154,33 @@ SS.screens = SS.screens || {};
     SS.go('group');
   };
   act.switchHouse = function (d) { if (SS.sync.switchTo(d.h)) { S.sheet = null; S.stack = []; S.route = { name: 'home', params: {} }; SS.toast('Switched to ' + S.house.name); } };
+  // Add people to this group from the friends screen, and put them in the draft split.
+  SS.input.abName = function (v) { S.addByNum = S.addByNum || {}; S.addByNum.name = String(v).slice(0, 20); };
+  SS.input.abPhone = function (v) { S.addByNum = S.addByNum || {}; var c = cleanPhone(v); S.addByNum.phone = c; return c; };
+  function addedToSquad(r) {
+    var id = r && r.member && SS.sync.toLocal(r.member.id), D = S.draft;
+    if (id && D && D.squad.indexOf(id) === -1) { D.squad.push(id); SS.reseed(D); }
+  }
+  act.addPerson = function (d) {
+    SS.sync.addMember({ ref: d.ref }).then(function (r) { addedToSquad(r); SS.toast(((r.member && r.member.name) || 'Friend') + ' added'); SS.touch(); },
+      function (e) { SS.toast(e.message || 'Could not add them.', 'warn'); SS.touch(); });
+  };
+  act.addByNumber = function () {
+    var a = S.addByNum = S.addByNum || { name: '', phone: '', err: '', busy: false }; a.err = '';
+    if (a.name.trim().length < 2) a.err = 'Enter their name.';
+    else if (!/^[6-9]\d{9}$/.test(a.phone)) a.err = 'Enter a 10-digit mobile number.';
+    if (a.err) return;
+    a.busy = true;
+    SS.sync.addMember({ name: a.name.trim(), phone: a.phone }).then(function (r) {
+      a.busy = false; a.name = ''; a.phone = ''; addedToSquad(r); SS.toast(r.member.name + ' added'); SS.touch();
+    }, function (e) { a.busy = false; a.err = e.message || 'Could not add them.'; SS.touch(); });
+  };
+  // Invited (not yet on the app): WhatsApp them directly if we typed their number this session, otherwise the normal invite share.
+  act.inviteInvited = function (d) {
+    var num = SS.sync.sessionPhones[d.pid];
+    if (num && typeof window !== 'undefined' && window.open) { window.open('https://wa.me/91' + num + '?text=' + encodeURIComponent(SS.sync.inviteText()), '_blank'); return; }
+    act.inviteShare();
+  };
   act.inviteShare = function () {
     SS.shareText(SS.sync.inviteText(), function (ok, aborted, copied) { if (ok) { SS.toast(copied ? 'Invite copied' : 'Invite sent'); SS.touch(); } });
   };

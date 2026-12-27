@@ -3,10 +3,11 @@ const test = require('node:test'), assert = require('node:assert');
 const { memoryStore } = require('../lib/db'), svc = require('../lib/service');
 const fail = async (p, status, code) => { try { await p; assert.fail('expected error ' + status); } catch (e) { assert.strictEqual(e.status, status, e.message); if (code) assert.strictEqual(e.code, code); } };
 
+let phoneN = 0; const nextPhone = () => '98765' + String(10000 + ++phoneN);   // unique valid mobile numbers
 async function house() {
   const st = memoryStore();
-  const a = await svc.join(st, { mode: 'create', houseName: 'Flat 4', name: 'Shreyas', pin: '1234', vpa: 'shreyas@okhdfcbank' }, '1.1.1.1');
-  const j = (n, pin = '1111') => svc.join(st, { mode: 'join', house: a.house, name: n, pin }, '1.1.1.1');
+  const a = await svc.join(st, { mode: 'create', houseName: 'Flat 4', name: 'Shreyas', pin: '1234', vpa: 'shreyas@okhdfcbank', phone: nextPhone() }, '1.1.1.1');
+  const j = (n, pin = '1111') => svc.join(st, { mode: 'join', house: a.house, name: n, pin, phone: nextPhone() }, '1.1.1.1');
   const u = await j('Utsav'), k = await j('Karan');
   const mk = (id, o = {}) => ({ id, title: 'Coffee', totalPaise: 100000, mode: 'equal', shares: { [a.uid]: 33334, [u.uid]: 33333, [k.uid]: 33333 }, ...o });
   return { st, a, u, k, mk };
@@ -54,7 +55,7 @@ test('visibility: you only see bills you are part of; other houses see nothing',
   await svc.op(st, a.token, { op: 'create', tab: mk('t_pair', { shares: { [a.uid]: 50000, [u.uid]: 50000 } }) });
   assert.strictEqual((await svc.state(st, u.token)).tabs.length, 1); assert.strictEqual((await svc.state(st, k.token)).tabs.length, 0);
   await fail(svc.op(st, k.token, { op: 'status', tabId: 't_pair', pid: u.uid, st: 'paid' }), 404, 'gone');
-  const b = await svc.join(st, { mode: 'create', name: 'Mallory', pin: '4321' }, '3.3.3.3');
+  const b = await svc.join(st, { mode: 'create', name: 'Mallory', pin: '4321', phone: nextPhone() }, '3.3.3.3');
   assert.strictEqual((await svc.state(st, b.token)).tabs.length, 0);
   await fail(svc.op(st, b.token, { op: 'status', tabId: 't_pair', pid: u.uid, st: 'claimed' }), 404);
 });
@@ -133,9 +134,101 @@ test('money invariant: shares always sum to total, in every stored bill', async 
 
 test('no PIN: a new member joins and signs back in by name; a pinned member still needs the PIN', async () => {
   const st = memoryStore();
-  const a = await svc.join(st, { mode: 'create', name: 'Asha', vpa: 'asha@ybl' }, '5.5.5.5');
+  const a = await svc.join(st, { mode: 'create', name: 'Asha', vpa: 'asha@ybl', phone: nextPhone() }, '5.5.5.5');
   const again = await svc.join(st, { mode: 'join', house: a.house, name: 'asha' }, '5.5.5.5');
   assert.strictEqual(again.uid, a.uid);
-  const p = await svc.join(st, { mode: 'create', name: 'Pin', pin: '1234' }, '5.5.5.5');
+  const p = await svc.join(st, { mode: 'create', name: 'Pin', pin: '1234', phone: nextPhone() }, '5.5.5.5');
   await fail(svc.join(st, { mode: 'join', house: p.house, name: 'Pin' }, '5.5.5.5'), 401, 'pin');
+});
+
+// ---------- people across groups, keyed by mobile number ----------
+const J = JSON.parse;
+const mkHouse = (st, name, phone, nm) => svc.join(st, { mode: 'create', houseName: name, name: nm || 'Owner', pin: '', vpa: 'owner@okaxis', phone }, '4.4.4.4');
+
+test('phone normalisation: +91 / 91 / 0 prefixes and punctuation collapse to 10 digits; bad numbers are 400', async () => {
+  const st = memoryStore(), a = await mkHouse(st, 'F', '9876543210');
+  for (const raw of ['+91 98765 43210', '919876543210', '09876543210', '98765-43210']) {
+    const r = await svc.op(st, a.token, { op: 'addMember', name: 'Dup' + raw.length, phone: raw });
+    assert.strictEqual(r.member.id, a.uid, raw);                      // same number as the owner: returns that member
+  }
+  for (const bad of ['12345', '5876543210', '98765432101', 'abcdefghij', '']) await fail(svc.join(st, { mode: 'create', name: 'Zed', phone: bad }, '5.5.5.5'), 400, 'phone');
+  await fail(svc.op(st, a.token, { op: 'addMember', name: 'Zed', phone: '123' }), 400, 'phone');
+});
+test('duplicate phone in the same house returns the same member (placeholder too)', async () => {
+  const st = memoryStore(), a = await mkHouse(st, 'F', '9876543210');
+  const p1 = await svc.op(st, a.token, { op: 'addMember', name: 'Karan', phone: '9123456780' });
+  const p2 = await svc.op(st, a.token, { op: 'addMember', name: 'Karan again', phone: '+91 91234 56780' });
+  assert.strictEqual(p1.member.id, p2.member.id); assert.strictEqual(p1.member.placeholder, true);
+  assert.strictEqual((await svc.state(st, a.token)).members.length, 2);
+});
+test('placeholder holds a share, then the person joins with that number: same uid, bill and status intact', async () => {
+  const st = memoryStore(), a = await mkHouse(st, 'Flat', '9876543210', 'Asha');
+  const ph = (await svc.op(st, a.token, { op: 'addMember', name: 'Karan', phone: '9123456780' })).member;
+  const tab = { id: 't_ph01', title: 'Dinner', totalPaise: 100000, mode: 'equal', shares: { [a.uid]: 50000, [ph.id]: 50000 } };
+  await svc.op(st, a.token, { op: 'create', tab });
+  const j = await svc.join(st, { mode: 'join', house: a.house, name: 'Karan K', pin: '', vpa: 'karan@ybl', phone: '9123456780' }, '6.6.6.6');
+  assert.strictEqual(j.uid, ph.id, 'claim keeps the uid');
+  const s = await svc.state(st, j.token);
+  assert.strictEqual(s.tabs.length, 1); assert.strictEqual(s.tabs[0].status[ph.id], 'sent');
+  const me = s.members.find((m) => m.id === ph.id); assert.ok(!me.placeholder && me.name === 'Karan K' && me.upi === 'karan@ybl');
+  await svc.op(st, j.token, { op: 'status', tabId: 't_ph01', pid: ph.id, st: 'claimed' });          // and can act on their own share
+});
+test('placeholder cannot be payer, creator, or sign in without its number; nobody can claim it by name', async () => {
+  const st = memoryStore(), a = await mkHouse(st, 'Flat', '9876543210', 'Asha');
+  const ph = (await svc.op(st, a.token, { op: 'addMember', name: 'Karan', phone: '9123456780' })).member;
+  const t = { id: 't_xx01', title: 'X', totalPaise: 1000, mode: 'equal', shares: { [a.uid]: 500, [ph.id]: 500 } };
+  await fail(svc.op(st, a.token, { op: 'create', tab: { ...t, payerId: ph.id } }), 400);
+  await fail(svc.join(st, { mode: 'join', house: a.house, name: 'Karan', pin: '', phone: '9000000001' }, '7.7.7.7'), 409, 'taken');
+  await fail(svc.join(st, { mode: 'join', house: a.house, name: 'Karan', signin: true }, '7.7.7.7'), 409, 'taken');
+  await svc.op(st, a.token, { op: 'create', tab: t });
+  await fail(svc.state(st, ''), 401);                                    // no token exists for a placeholder: nothing to call the API with
+  await svc.op(st, a.token, { op: 'status', tabId: 't_xx01', pid: ph.id, st: 'marked_cash' });     // only the real payer confirms
+});
+test('adding someone who is in another group auto-joins them: notice + membership token on their next state()', async () => {
+  const st = memoryStore(), a = await mkHouse(st, 'Flat', '9876543210', 'Asha'), b = await mkHouse(st, 'Goa', '9123456780', 'Bee');
+  const r = await svc.op(st, a.token, { op: 'addMember', name: 'Bee', phone: '9123456780' });
+  assert.ok(!r.member.placeholder);
+  const s = await svc.state(st, b.token, undefined);
+  assert.strictEqual(s.notices.length, 1); assert.strictEqual(s.notices[0].by, 'Asha'); assert.strictEqual(s.notices[0].houseName, 'Flat');
+  assert.strictEqual(s.memberships.length, 1); assert.strictEqual(s.memberships[0].house, a.house);
+  const s2 = await svc.state(st, s.memberships[0].token);
+  assert.strictEqual(s2.house, a.house); assert.ok(s2.members.some((m) => m.id === s.memberships[0].uid));
+  assert.strictEqual((await svc.state(st, b.token)).notices.length, 0, 'notices are delivered once');
+  assert.strictEqual((await svc.state(st, b.token)).memberships.length, 0);
+});
+test('people from your other groups: add by opaque ref; refs never expose ids or numbers', async () => {
+  const st = memoryStore(), a = await mkHouse(st, 'Flat', '9876543210', 'Asha');
+  const c = await svc.join(st, { mode: 'join', house: a.house, name: 'Cy', pin: '', vpa: 'cy@ybl', phone: '9234567801' }, '8.8.8.8');
+  const a2 = await svc.join(st, { mode: 'create', houseName: 'Trip', name: 'Asha', pin: '', phone: '9876543210' }, '8.8.8.8');
+  const s = await svc.state(st, a2.token);
+  assert.deepEqual(s.people.map((p) => p.name), ['Cy']);
+  assert.ok(!JSON.stringify(s.people).includes(c.uid) && !JSON.stringify(s.people).includes('9234567801'));
+  await fail(svc.op(st, a2.token, { op: 'addMember', ref: c.uid }), 404, 'noperson');                  // raw uids are never accepted
+  const add = await svc.op(st, a2.token, { op: 'addMember', ref: s.people[0].ref });
+  assert.strictEqual(add.member.name, 'Cy');
+  assert.strictEqual((await svc.state(st, a2.token)).people.length, 0);
+  assert.strictEqual((await svc.state(st, c.token)).memberships.length, 1);
+});
+test('no full phone number appears in any payload', async () => {
+  const st = memoryStore(), nums = ['9876543210', '9123456780', '9234567801'];
+  const a = await mkHouse(st, 'Flat', nums[0], 'Asha'), b = await mkHouse(st, 'Goa', nums[1], 'Bee');
+  const out = [a, b];
+  out.push(await svc.op(st, a.token, { op: 'addMember', name: 'Bee', phone: nums[1] }));
+  out.push(await svc.op(st, a.token, { op: 'addMember', name: 'Cy', phone: nums[2] }));
+  out.push(await svc.state(st, a.token), await svc.state(st, b.token));
+  const txt = JSON.stringify(out); nums.forEach((n) => assert.ok(!txt.includes(n), n));
+  assert.ok(out[3].member.phoneLast4 === '7801');
+});
+test('setPhone on an existing account links its group under one identity', async () => {
+  const st = memoryStore(), a = await mkHouse(st, 'Flat', '9876543210', 'Asha');
+  const old = await svc.join(st, { mode: 'create', houseName: 'Old', name: 'Asha', pin: '', phone: '9111111111' }, '9.9.9.9');
+  // make the second account look like a legacy one: no phone, no identity
+  const key = 'h:' + old.house + ':m', rec = J((await st.hgetall(key))[old.uid]); const gid = rec.gid;
+  delete rec.phone; delete rec.gid; await st.hset(key, old.uid, JSON.stringify(rec)); await st.del('h:' + old.house + ':ph:9111111111'); await st.del('ph:9111111111');
+  assert.strictEqual((await svc.state(st, old.token)).hasPhone, false);
+  await svc.op(st, old.token, { op: 'setPhone', phone: '+91 98765 43210' });         // same number as the first account
+  const gh = await st.hgetall('g:' + (await st.get('ph:9876543210')) + ':houses');
+  assert.deepEqual(Object.keys(gh).sort(), [a.house, old.house].sort());
+  assert.strictEqual((await svc.state(st, old.token)).hasPhone, true);
+  assert.ok(gid);
 });

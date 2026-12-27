@@ -2,7 +2,7 @@
 var SS = SS || {};
 (function () {
   var S = SS.state, M = SS.money;
-  var SKEY = 'super.split.session', QKEY = 'super.split.queue';
+  var SKEY = 'super.split.session', QKEY = 'super.split.queue', PKEY = 'super.split.phoneAsked';
   var MAPPED = ['shares', 'status', 'paidAt', 'paidSource', 'claimedAt', 'passCodes', 'nudges', 'notReceived'];
 
   var Y = SS.sync = { on: false, session: null, v: null, inflight: 0, queue: [], timer: null, active: 0, down: false, members: [], first: true };
@@ -36,21 +36,38 @@ var SS = SS || {};
   };
   function applyMembers(list) {
     Y.members = list.slice();
-    list.forEach(function (m) { SS.PEOPLE[m.id] = { name: m.name, upi: m.upi }; if (m.id === Y.me()) { S.user.name = m.name; S.user.vpa = m.upi; } });
+    list.forEach(function (m) { SS.PEOPLE[m.id] = { name: m.name, upi: m.upi, placeholder: !!m.placeholder }; if (m.id === Y.me()) { S.user.name = m.name; S.user.vpa = m.upi; } });
   }
   Y.login = function (f) {
-    return api('/api/join', { mode: f.mode === 'create' ? 'create' : 'join', signin: f.mode === 'signin', house: f.house, houseName: f.houseName, name: f.name, pin: f.pin, vpa: f.vpa }, false).then(function (d) {
+    return api('/api/join', { mode: f.mode === 'create' ? 'create' : 'join', signin: f.mode === 'signin', house: f.house, houseName: f.houseName, name: f.name, pin: f.pin, vpa: f.vpa, phone: f.phone }, false).then(function (d) {
       Y.session = { token: d.token, uid: d.uid, house: d.house, houseName: d.houseName }; Y.on = true; Y.v = null;
       lsSet(SKEY, JSON.stringify(Y.session));
       Y.remember(Y.session);
-      S.user.name = d.name; S.user.vpa = d.vpa; S.user.onboarded = true; S.demo = false; S.tabs = []; S.house = { code: d.house, name: d.houseName };
+      S.user.name = d.name; S.user.vpa = d.vpa; if (f.phone) S.user.phone = f.phone; Y.hasPhone = d.hasPhone !== false; S.user.onboarded = true; S.demo = false; S.tabs = []; S.house = { code: d.house, name: d.houseName };
       applyMembers(d.members); Y.start(); return d;
+    });
+  };
+  Y.people = []; Y.hasPhone = true; Y.sessionPhones = {};   // sessionPhones: numbers typed this session only (never read back from the server)
+  // Add someone to this group: { ref } from another group, or { name, phone }. Then refresh so they show up.
+  Y.addMember = function (body) {
+    return api('/api/op', Object.assign({ op: 'addMember' }, body)).then(function (r) {
+      if (body.phone && r.member) Y.sessionPhones[r.member.id] = body.phone;
+      return Y.poll(true).then(function () { return r; });
+    });
+  };
+  // Link your mobile number so you can be added to groups. Other groups on this device are linked too (best effort).
+  Y.setPhone = function (phone) {
+    return api('/api/op', { op: 'setPhone', phone: phone }).then(function (r) {
+      S.user.phone = phone; Y.hasPhone = true;
+      Y.houses().filter(function (h) { return !Y.session || h.house !== Y.session.house; }).forEach(function (h) { api('/api/op', { op: 'setPhone', phone: phone }, true, h.token).catch(function () { }); });
+      return r;
     });
   };
   // New group for the signed-in person: same create path as onboarding, then it becomes the active group.
   Y.createGroup = function (name) {
     if (Y.queue.length) return Promise.reject(new Error('Still syncing. Try again in a moment.'));
-    return Y.login({ mode: 'create', houseName: name, name: S.user.name, vpa: S.user.vpa, pin: '' });
+    if (!S.user.phone) return Promise.reject(Object.assign(new Error('Add your mobile number first.'), { code: 'phone' }));
+    return Y.login({ mode: 'create', houseName: name, name: S.user.name, vpa: S.user.vpa, pin: '', phone: S.user.phone });
   };
   // All houses this person is in, so one account can keep several persistent groups.
   var HKEY = 'super.split.houses';
@@ -72,9 +89,10 @@ var SS = SS || {};
   };
 
   // ---------- network ----------
-  function api(path, body, auth) {
+  function api(path, body, auth, token) {
     var h = { 'Content-Type': 'application/json' };
-    if (auth !== false && Y.session) h.Authorization = 'Bearer ' + Y.session.token;
+    if (token) h.Authorization = 'Bearer ' + token;
+    else if (auth !== false && Y.session) h.Authorization = 'Bearer ' + Y.session.token;
     return fetch(path, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (!r.ok) { var e = new Error(j.error || 'Server error'); e.status = r.status; e.code = j.code; throw e; }
@@ -90,6 +108,10 @@ var SS = SS || {};
     var before = {}; S.tabs.forEach(function (t) { before[t.id] = t; });
     S.house = { code: d.house, name: d.houseName }; Y.session.houseName = d.houseName; Y.v = d.v;
     applyMembers(d.members);
+    Y.people = d.people || []; Y.hasPhone = d.hasPhone !== false;
+    (d.memberships || []).forEach(function (m) { Y.remember({ house: m.house, houseName: m.houseName, token: m.token, uid: m.uid }); });
+    (d.notices || []).forEach(function (n) { SS.toast(n.by + ' added you to ' + n.houseName); });
+    if (!Y.hasPhone && !S.sheet && lsGet(PKEY) !== '1') { lsSet(PKEY, '1'); S.phoneForm = { phone: '', err: '', busy: false }; S.sheet = { type: 'phone' }; }
     var pend = pendingIds(), incoming = d.tabs.map(Y.tabIn);
     var keep = S.tabs.filter(function (t) { return pend[t.id] && !incoming.some(function (x) { return x.id === t.id; }); });
     var next = incoming.map(function (t) { return pend[t.id] && before[t.id] ? before[t.id] : t; }).concat(keep);

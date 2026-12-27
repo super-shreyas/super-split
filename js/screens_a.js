@@ -149,7 +149,7 @@ SS.shell = function (o) {
       else if (b < 0) row = '<span class="sm amber-t">you owe ' + M.fmt(-b) + '</span>';
       else row = '<span class="sm lav">settled up</span>';
       return '<div class="activity-row" style="cursor:default"><span class="row" style="min-width:0">' + U.avatar(m.id, 40, b > 0 ? 'lime' : (b < 0 ? 'amber' : 'purple')) +
-        '<span class="trunc" style="font-size:16px;font-weight:600">' + esc(m.name) + '</span></span>' + row + '</div>';
+        '<span class="trunc" style="font-size:16px;font-weight:600">' + esc(m.name) + '</span>' + (m.placeholder ? '<span class="pill pill-pending" style="font-size:11px">Invited</span>' : '') + '</span>' + row + '</div>';
     }).join('');
     var tabs = S.tabs.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
     var acts = tabs.map(function (t) {
