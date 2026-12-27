@@ -134,7 +134,7 @@ SS.screens = SS.screens || {};
       var ab = S.addByNum = S.addByNum || { name: '', phone: '', err: '', busy: false };
       main += '<div class="col gap8"><h2 class="label-up">Add by number</h2>' +
         '<input id="ab-name" class="note-input" style="text-align:left" maxlength="20" autocomplete="off" autocapitalize="words" placeholder="Name" value="' + esc(ab.name) + '" data-input="abName" aria-label="Their name" enterkeyhint="next">' +
-        '<div class="row gap8"><input id="ab-phone" class="note-input" style="text-align:left;flex:1" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10-digit mobile number" value="' + esc(ab.phone) + '" data-input="abPhone" aria-label="Their mobile number" enterkeyhint="done">' +
+        '<div class="row gap8"><input id="ab-phone" class="note-input" style="text-align:left;flex:1" inputmode="numeric" autocomplete="off" placeholder="10-digit mobile number" value="' + esc(ab.phone) + '" data-input="abPhone" aria-label="Their mobile number" enterkeyhint="done">' +
         '<button class="btn-ghost" data-a="addByNumber"' + (ab.busy ? ' disabled' : '') + '>' + I('userplus', 18) + 'Add</button></div>' +
         (ab.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(ab.err) + '</span></div>' : '') +
         '<p class="lav sm">If they are not on super.split yet, they show as Invited and can still be in your split.</p></div>';

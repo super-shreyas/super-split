@@ -20,7 +20,7 @@ SS.screens = SS.screens || {};
     }).join('');
     return '<div class="col gap8"><span class="label-up">Your UPI ID' + (optional ? ' (optional)' : '') + '</span>' +
       '<div class="vpa-box"><input id="jf-vpa" value="' + esc(f.vpaLocal) + '" data-input="jfVpaLocal" ' +
-      (phone ? 'inputmode="numeric" maxlength="10" placeholder="Mobile number" autocomplete="tel-national"' : 'inputmode="text" maxlength="40" placeholder="yourname" autocomplete="off"') +
+      (phone ? 'inputmode="numeric" placeholder="Mobile number" autocomplete="tel-national"' : 'inputmode="text" maxlength="40" placeholder="yourname" autocomplete="off"') +
       ' enterkeyhint="next" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="UPI ID before the @"><span class="vpa-suf" id="jf-vpa-suf">' + (h ? '@' + esc(h) : '@bank') + '</span></div>' +
       '<span class="lav sm">Friends pay you on this ID. ' + (phone ? 'Not a number? ' : 'Use your mobile number instead? ') + '<button type="button" class="btn-link" style="min-height:0;padding:0;font-size:inherit" data-a="vpaMode" data-m="' + (phone ? 'id' : 'phone') + '">' + (phone ? 'Use a different ID' : 'Switch back') + '</button></span>' +
       '<span class="sm lav" style="margin-top:4px">Choose your bank</span><div class="row" style="flex-wrap:wrap;gap:8px">' + chips + '</div>' +
@@ -37,7 +37,7 @@ SS.screens = SS.screens || {};
       '<p class="lav body-md" style="margin-top:-6px">' + (create ? 'Add friends, split the bill. They pay from any UPI app.' : byPhone ? 'Enter the mobile number you signed up with.' : signin ? 'Enter your group code and the name you joined with.' : 'Enter the group code your friend shared.') + '</p>' +
       (create || byPhone ? '' : field('jf-house', 'Group code', f.house, 'data-input="jfHouse" maxlength="6" placeholder="ABC234" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"')) +
       (byPhone ? '' : field('jf-name', 'Your name', f.name, 'data-input="jfName" maxlength="20" placeholder="Your name" autocapitalize="words" autocomplete="off"')) +
-      (signin ? '' : field('jf-phone', 'Mobile number', f.phone, 'data-input="jfPhone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel-national" enterkeyhint="' + (byPhone ? 'go' : 'next') + '"')) +
+      (signin ? '' : field('jf-phone', 'Mobile number', f.phone, 'data-input="jfPhone" inputmode="numeric" placeholder="10-digit mobile number" autocomplete="tel-national" enterkeyhint="' + (byPhone ? 'go' : 'next') + '"')) +
       (signin || byPhone ? '' : vpaField(f)) +
       (f.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(f.err) + '</span></div>' : '') +
       (f.errCode === 'noname' ? '<button class="btn-ghost" data-a="joinAsNew">Join as new</button>' : '') +
@@ -69,7 +69,7 @@ SS.screens = SS.screens || {};
   }
   SS.input.jfVpaLocal = function (v) {
     var f = S.joinForm;
-    f.vpaLocal = f.vpaMode === 'id' ? String(v).replace(/[^a-zA-Z0-9.\-_]/g, '').slice(0, 40) : String(v).replace(/\D/g, '').slice(0, 10);
+    f.vpaLocal = f.vpaMode === 'id' ? String(v).replace(/[^a-zA-Z0-9.\-_]/g, '').slice(0, 40) : cleanPhone(v);
     composeVpa(f); preview(f);
     // A mobile-number UPI ID doubles as the phone field until they type one themselves.
     if (f.vpaMode !== 'id' && (!f.phone || f.phoneMirrored)) {

@@ -174,7 +174,7 @@ test('create group: becomes the active group, remembered, tabs reset; empty name
 test('onboarding asks for a mobile number: UPI digits mirror into it until typed over; bad number refused', async () => {
   const h = load(), { SS } = h, S = SS.state;
   S.joinForm = { mode: 'create', name: 'Asha', pin: '', house: '', houseName: '', vpa: '', vpaMode: 'phone', vpaLocal: '', vpaHandle: 'ybl', vpaOther: '', phone: '', err: '', busy: false };
-  assert.ok(/Mobile number/.test(SS.screens.join()) && /inputmode="numeric" maxlength="10"/.test(SS.screens.join()));
+  assert.ok(/Mobile number/.test(SS.screens.join()) && /inputmode="numeric"/.test(SS.screens.join()) && !/maxlength="10"/.test(SS.screens.join()));
   SS.input.jfVpaLocal('9876543210'); assert.strictEqual(S.joinForm.phone, '9876543210');
   SS.input.jfPhone('9123456780'); SS.input.jfVpaLocal('9876543211'); assert.strictEqual(S.joinForm.phone, '9123456780', 'typed phone is not overwritten');
   S.joinForm.phone = '12345'; SS.act.joinSubmit(); assert.strictEqual(S.joinForm.err, 'Enter a 10-digit mobile number.');
@@ -229,7 +229,6 @@ test('older account with no number gets a one-time prompt; saving it links the a
 test('PWA with empty storage: mobile number alone signs in and shows every group; errors keep a Get started link', async () => {
   const st = memoryStore();
   const a = await phone(st, { mode: 'create', houseName: 'Flat', name: 'Asha', pin: '', vpa: 'asha@okaxis', phone: '9876543210' });
-  await new Promise((r) => setTimeout(r, 8));                      // distinct timestamps so "last" is deterministic
   await a.SS.sync.createGroup('Trip'); await tick();
   const fresh = load({ fetch: net(st) });                               // new device: empty localStorage, no session
   fresh.SS.state.joinForm = { mode: 'phone', name: '', phone: '', err: '', busy: false }; fresh.SS.state.route = { name: 'join', params: {} };
@@ -250,4 +249,43 @@ test('PWA with empty storage: mobile number alone signs in and shows every group
   fresh.SS.act.switchHouse({ h: other.house }); await tick();
   assert.strictEqual(S.house.code, other.house); assert.ok(S.house.name !== 'Trip');
   assert.ok(/data-m="phone"/.test((() => { const x = load(); x.SS.state.joinForm = { mode: 'create', name: '', phone: '', vpa: '', vpaMode: 'phone', err: '', busy: false }; return x.SS.screens.join(); })()), 'welcome screen links to phone sign-in');
+});
+
+// ---------- pay screen when the payee has no UPI ID yet; phone inputs have no maxlength ----------
+test('payee who has not opened the app: pay screen says so and Pay/UPI buttons are disabled', async () => {
+  const st = memoryStore();
+  const a = await phone(st, { mode: 'create', houseName: 'Flat', name: 'Asha', pin: '', vpa: 'asha@okaxis', phone: '9876543210' });
+  const b = await phone(st, { mode: 'create', houseName: 'Goa', name: 'Bee', pin: '', vpa: 'bee@okaxis', phone: '9123456780' });
+  await a.SS.sync.addMember({ name: 'Beezy', phone: '9123456780' });   // auto-joined, Bee has not polled yet
+  // Bee's view of Asha's group (via the membership token) once Bee has opened the app is fine; here: Asha's friend owes the pending member
+  const pend = a.SS.sync.members.find((m) => m.name === 'Beezy');
+  assert.ok(pend && pend.placeholder && !pend.upi);
+  const c = await phone(st, { mode: 'join', house: a.S.house.code, name: 'Cy', pin: '', vpa: 'cy@ybl', phone: '9234567801' });
+  // a bill paid by a payer with no UPI: build it locally the way the server would show it
+  const S = c.SS.state; c.SS.sync.members = [{ id: 'u_pend', name: 'Beezy', upi: '', placeholder: true }];
+  c.SS.PEOPLE.u_pend = { name: 'Beezy', upi: '', placeholder: true };
+  S.tabs = [{ id: 't_w1', title: 'Dinner', note: 'Dinner', totalPaise: 20000, payerId: 'u_pend', mode: 'equal', shares: { u_pend: 10000, you: 10000 }, status: { you: 'sent' }, paidAt: {}, paidSource: {}, claimedAt: {}, passCodes: { you: 'ABCD' }, nudges: {}, notReceived: {}, createdAt: 1, remote: true }];
+  c.SS.act.openOwe({ id: 't_w1' });
+  const html = c.SS.screens.pass(S.route.params || {});
+  assert.ok(/Waiting for Beezy to open super.split/.test(html), 'message shown');
+  assert.ok(/<button class="btn-cta" disabled>Pay/.test(html) && !/data-a="payStart"/.test(html) && !/Copy UPI ID/.test(html), 'no way to start paying');
+  c.SS.act.payStart(); assert.strictEqual(S.sheet, null); assert.strictEqual(S.pass.step, 'default');
+  S.sheet = { type: 'payapp' }; assert.ok(!/href=/.test(c.SS.sheets.render()) && /Waiting for Beezy/.test(c.SS.sheets.render()));
+  c.SS.PEOPLE.u_pend.upi = 'beezy@okaxis'; S.sheet = null;                      // once they open the app and have a UPI ID, paying works
+  assert.ok(/data-a="payStart"/.test(c.SS.screens.pass(S.route.params || {})));
+});
+test('phone inputs: no maxlength; typed or pasted +91 / 91 / 0 numbers are cleaned to 10 digits', async () => {
+  const h = load(), { SS } = h, S = SS.state;
+  S.joinForm = { mode: 'create', name: 'A', pin: '', house: '', houseName: '', vpa: '', vpaMode: 'phone', vpaLocal: '', vpaHandle: 'ybl', vpaOther: '', phone: '', err: '', busy: false };
+  assert.ok(!/maxlength="10"/.test(SS.screens.join()));
+  assert.strictEqual(SS.input.jfPhone('+91 98765 43210'), '9876543210');
+  assert.strictEqual(SS.input.jfPhone('098765 43210'), '9876543210');
+  assert.strictEqual(SS.input.jfPhone('98765432101234'), '9876543210');
+  assert.strictEqual(SS.input.jfVpaLocal('+919876543211'), '9876543211');          // the UPI box in mobile mode is a phone input too
+  assert.strictEqual(SS.input.pfPhone('919876543210'), '9876543210');
+  S.addByNum = { name: '', phone: '', err: '', busy: false };
+  assert.strictEqual(SS.input.abPhone('+91-98765-43210'), '9876543210');
+  S.draft = SS.newDraft(); S.route = { name: 'friends', params: {} }; SS.sync.on = true; S.house = { code: 'ABC234', name: 'F' }; SS.sync.members = [];
+  assert.ok(/id="ab-phone"/.test(SS.screens.friends()) && !/maxlength="10"/.test(SS.screens.friends()));
+  S.phoneForm = { phone: '', err: '', busy: false }; S.sheet = { type: 'phone' }; assert.ok(!/maxlength="10"/.test(SS.sheets.render()));
 });

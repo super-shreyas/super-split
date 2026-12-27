@@ -32,6 +32,12 @@ var SS = SS || {};
   };
 
   SS.now = function () { return Date.now() + S.clock; };
+  // The person being paid has no UPI ID yet (added to the group, hasn't opened super.split): there is nobody to pay.
+  SS.payerWaiting = function (tab) {
+    if (!(SS.sync && SS.sync.on) || tab.payerId === 'you') return false;
+    var p = SS.PEOPLE[tab.payerId];
+    return !(p && p.upi && SS.link.isVpa(p.upi));
+  };
   SS.nameOf = function (pid) { return pid === 'you' ? 'You' : (SS.PEOPLE[pid] ? SS.PEOPLE[pid].name : pid); };
   SS.userName = function () { return S.user.name || 'Shreyas'; };
   SS.tabById = function (id) { for (var i = 0; i < S.tabs.length; i++) if (S.tabs[i].id === id) return S.tabs[i]; return null; };

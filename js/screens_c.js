@@ -174,6 +174,7 @@ SS.screens = SS.screens || {};
     var ps = S.pass, tab = ps && SS.tabById(ps.tabId); if (!tab) return '';
     var who = SS.PEOPLE[tab.payerId] || { name: 'them', upi: '' };
     var amt = tab.shares[ps.pid], note = tab.title;
+    if (SS.payerWaiting(tab)) return '<div class="notice plain">' + I('hourglass', 20) + '<span>Waiting for ' + esc(who.name) + ' to open super.split</span></div><button class="btn-link" style="align-self:center" data-a="closeSheet">Close</button>';
     return '<div class="col gap12" style="align-items:center"><h2 style="font-size:22px;line-height:28px;font-weight:700">Pay ' + esc(who.name) + '</h2>' +
       '<div class="font-dot sheet-amt">' + U.dot(amt) + '</div><p class="lav body-md center">Choose your UPI app. It opens with the amount filled in.</p></div>' +
       '<div class="col gap8">' + SS.link.APPS.map(function (a) {
@@ -205,7 +206,7 @@ SS.screens = SS.screens || {};
   function phoneSheet() {
     var f = S.phoneForm || {};
     return '<div class="col gap12"><h2 style="font-size:22px;line-height:28px;font-weight:700">Add your mobile number</h2><p class="lav body-md">So friends can add you to their groups, and you can keep one identity everywhere.</p></div>' +
-      '<input id="pf-phone" class="note-input" style="text-align:left" value="' + esc(f.phone || '') + '" data-input="pfPhone" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" autocomplete="tel-national" enterkeyhint="done" aria-label="Mobile number">' +
+      '<input id="pf-phone" class="note-input" style="text-align:left" value="' + esc(f.phone || '') + '" data-input="pfPhone" inputmode="numeric" placeholder="10-digit mobile number" autocomplete="tel-national" enterkeyhint="done" aria-label="Mobile number">' +
       (f.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(f.err) + '</span></div>' : '') +
       '<button class="btn-cta" data-a="phoneSubmit"' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'Please wait\u2026' : 'Save') + '</button>' +
       '<button class="btn-link" style="align-self:center" data-a="closeSheet">Not now</button>';

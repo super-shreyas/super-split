@@ -296,6 +296,7 @@ var SS = SS || {};
     var ps = S.pass; if (!ps) return;
     var tab = need(ps.tabId); if (!tab) return;
     if (ps.step !== 'default' && ps.step !== 'not_received' && ps.step !== 'offline' && ps.step !== 'error') return;
+    if (SS.payerWaiting(tab)) { SS.toast('Waiting for ' + SS.nameOf(tab.payerId) + ' to open super.split', 'warn'); return; }
     if (tab.remote && ps.viewer === 'owe' && SS.link.isVpa(SS.PEOPLE[tab.payerId].upi)) { S.sheet = { type: 'payapp' }; return; }
     if (S.flags.offline) { ps.step = 'offline'; return; }
     if (S.flags.noUpiApp) { ps.step = 'no_app'; return; }

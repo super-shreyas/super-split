@@ -187,7 +187,7 @@ test('placeholder cannot be payer, creator, or sign in without its number; nobod
 test('adding someone who is in another group auto-joins them: notice + membership token on their next state()', async () => {
   const st = memoryStore(), a = await mkHouse(st, 'Flat', '9876543210', 'Asha'), b = await mkHouse(st, 'Goa', '9123456780', 'Bee');
   const r = await svc.op(st, a.token, { op: 'addMember', name: 'Bee', phone: '9123456780' });
-  assert.ok(!r.member.placeholder);
+  assert.strictEqual(r.member.placeholder, true, 'not on the app yet, as far as anyone can tell');
   const s = await svc.state(st, b.token, undefined);
   assert.strictEqual(s.notices.length, 1); assert.strictEqual(s.notices[0].by, 'Asha'); assert.strictEqual(s.notices[0].houseName, 'Flat');
   assert.strictEqual(s.memberships.length, 1); assert.strictEqual(s.memberships[0].house, a.house);
@@ -237,9 +237,7 @@ test('setPhone on an existing account links its group under one identity', async
 test('signin: a token for every group of that number; unknown numbers get nothing', async () => {
   const st = memoryStore(), a = await mkHouse(st, 'Flat', '9876543210', 'Asha');
   const bee = await svc.join(st, { mode: 'join', house: a.house, name: 'Bee', pin: '', phone: '9123456780' }, '4.4.4.4');
-  await new Promise((r) => setTimeout(r, 8));
   const g2 = await svc.join(st, { mode: 'create', houseName: 'Trip', name: 'Asha', pin: '', phone: '9876543210' }, '4.4.4.4');
-  await new Promise((r) => setTimeout(r, 8));
   const r = await svc.signin(st, { phone: '+91 98765 43210' }, '10.0.0.1');
   assert.deepEqual(r.houses.map((h) => h.house).sort(), [a.house, g2.house].sort());
   assert.strictEqual(r.last, g2.house, 'most recent activity first');       // Trip was created after Flat
@@ -261,4 +259,28 @@ test('signin: 11th attempt in 10 minutes is 429 (per phone and per IP); legacy m
   const key = 'h:' + l.house + ':m', rec = J((await st2.hgetall(key))[l.uid]); delete rec.phone; delete rec.gid;
   await st2.hset(key, l.uid, JSON.stringify(rec)); await st2.del('ph:9876543210');
   await fail(svc.signin(st2, { phone: '9876543210' }, '10.3.3.3'), 404, 'noaccount');
+});
+
+test('addMember: identical response shape and typed name whether or not the number is registered; 20/hour limit', async () => {
+  const st = memoryStore(), a = await mkHouse(st, 'Flat', '9876543210', 'Asha'), b = await mkHouse(st, 'Goa', '9123456780', 'Bee Account');
+  const known = await svc.op(st, a.token, { op: 'addMember', name: 'Beezy', phone: '9123456780' });
+  const unknown = await svc.op(st, a.token, { op: 'addMember', name: 'Karan', phone: '9988776655' });
+  assert.deepEqual(Object.keys(known).sort(), Object.keys(unknown).sort());
+  assert.deepEqual(Object.keys(known.member).sort(), Object.keys(unknown.member).sort());
+  assert.strictEqual(known.member.placeholder, true); assert.strictEqual(unknown.member.placeholder, true);
+  assert.strictEqual(known.member.name, 'Beezy'); assert.ok(!JSON.stringify(known).includes('Bee Account'));
+  const view = (await svc.state(st, a.token)).members.map((m) => m.name);
+  assert.ok(view.includes('Beezy') && !view.includes('Bee Account'));
+  await svc.state(st, b.token);                                                       // Bee opens the app: no longer "invited"
+  assert.ok(!(await svc.state(st, a.token)).members.find((m) => m.name === 'Beezy').placeholder);
+  for (let i = 0; i < 18; i++) await svc.op(st, a.token, { op: 'addMember', name: 'Karan', phone: '9988776655' });   // repeats count too
+  await fail(svc.op(st, a.token, { op: 'addMember', name: 'Over', phone: '9555555555' }), 429, 'rate');
+});
+test('last activity is a monotonic counter: strictly ordered with no clock or sleeps', async () => {
+  const st = memoryStore(), a = await mkHouse(st, 'A', '9876543210', 'Asha');
+  const g2 = await svc.join(st, { mode: 'create', houseName: 'B', name: 'Asha', pin: '', phone: '9876543210' }, '1.1.1.1');
+  assert.strictEqual((await svc.signin(st, { phone: '9876543210' }, '1.1.1.2')).last, g2.house);
+  await svc.op(st, a.token, { op: 'addMember', name: 'Zed', phone: '9123456780' });
+  assert.strictEqual((await svc.signin(st, { phone: '9876543210' }, '1.1.1.3')).last, a.house);
+  assert.ok(Number(await st.get('h:' + a.house + ':at')) > Number(await st.get('h:' + g2.house + ':at')));
 });

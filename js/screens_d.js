@@ -53,7 +53,9 @@ SS.screens = SS.screens || {};
     if (step === 'default' || step === 'not_received') {
       body = passCard(tab, pid, false) + trust(tab) +
         (step === 'not_received' ? '<div class="notice amber">' + I('alert', 20) + '<span>' + cname + " hasn't received " + amt + ' yet. Check your UPI app or try again.</span></div>' : '');
-      cta = U.ctaBar(U.slide({ label: 'Slide to pay ' + amt, done: 'payStart' }) +
+      if (SS.payerWaiting(tab)) cta = U.ctaBar('<div class="notice plain" data-waiting-upi>' + I('hourglass', 20) + '<span>Waiting for ' + cname + ' to open super.split</span></div>' +
+        '<button class="btn-cta" disabled>Pay ' + amt + '</button>');
+      else cta = U.ctaBar(U.slide({ label: 'Slide to pay ' + amt, done: 'payStart' }) +
         '<div class="row" style="justify-content:center;gap:0;flex-wrap:wrap"><button class="btn-link" data-a="payStart">Tap to pay ' + amt + '</button><button class="btn-link" style="font-weight:500" data-a="copyUpi">Copy UPI ID instead</button></div>');
     } else if (step === 'interstitial') {
       body = passCard(tab, pid, true) + center('<div class="spinner"></div>', 'Opening your UPI app\u2026', 'Pay ' + amt + ' to ' + cname + ', then come back here.',
