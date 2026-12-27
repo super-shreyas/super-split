@@ -120,14 +120,22 @@ SS.shell = function (o) {
   // Persistent group: who you usually split with, plus invite / join another house.
   function groupCard() {
     if (!SS.sync.on || !S.house) return '';
+    var cur = S.house.code, list = SS.sync.houses().slice();
+    if (!list.some(function (h) { return h.house === cur; })) list.unshift({ house: cur, houseName: S.house.name });
     var n = SS.sync.members.length;
+    var rows = list.map(function (h) {
+      var active = h.house === cur;
+      return '<button class="activity-row" style="padding:14px' + (active ? ';border-color:var(--lime)' : '') + '" data-a="openGroupRow" data-h="' + esc(h.house) + '"><span class="col grow" style="min-width:0"><span class="trunc" style="font-size:16px;font-weight:600">' + esc(h.houseName) + '</span>' +
+        (active ? '<span class="sm lav">' + n + (n === 1 ? ' person' : ' people') + '</span>' : '') + '</span>' +
+        '<span style="display:inline-flex;transform:rotate(-90deg)">' + I('chevron', 18) + '</span></button>';
+    }).join('');
     var k = M.simplify(SS.groupBalances()).length, open = SS.openPaymentCount();
     var simp = k < open
       ? '<div class="row between" style="gap:10px"><span class="sm lav">You could settle everything in ' + k + (k === 1 ? ' payment' : ' payments') + ' instead of ' + open + '</span><button class="btn-link" style="min-height:0;padding:0;font-size:14px;white-space:nowrap" data-a="sheet" data-s="simplify">See how</button></div>'
       : '';
-    return '<section class="row-card" style="padding:14px;display:flex;flex-direction:column;gap:10px"><button class="row between" style="width:100%;text-align:left" data-a="openGroup" aria-label="Open group"><span class="col"><span class="label-up">Your group</span><span style="font-size:16px;font-weight:600">' + esc(S.house.name) + '</span></span><span class="row sm lav" style="gap:6px">' + n + (n === 1 ? ' person' : ' people') + '<span style="display:inline-flex;transform:rotate(-90deg)">' + I('chevron', 18) + '</span></span></button>' + simp +
-      '<div class="row" style="gap:8px"><button class="btn-ghost" style="flex:1;min-height:40px;font-size:14px" data-a="inviteShare">' + I('userplus', 18) + ' Invite</button>' +
-      '<button class="btn-ghost" style="flex:1;min-height:40px;font-size:14px" data-a="openJoinHouse">' + I('people', 18) + ' Join a group</button></div></section>';
+    return '<section class="col gap12"><h2 class="label-up">My groups</h2><div class="col gap8">' + rows + '</div>' + simp +
+      '<div class="row" style="gap:8px"><button class="btn-ghost" style="flex:1;min-height:44px;font-size:14px" data-a="openCreateGroup">' + I('plus', 18) + ' Create group</button>' +
+      '<button class="btn-ghost" style="flex:1;min-height:44px;font-size:14px" data-a="openJoinHouse">' + I('people', 18) + ' Join a group</button></div></section>';
   }
 
   // ---------- group page: balances + activity ----------
@@ -155,7 +163,7 @@ SS.shell = function (o) {
       '<section class="col gap12"><h2 class="label-up">Balances</h2>' + (bal || '<p class="sm lav">No one else has joined yet.</p>') + '</section>' +
       '<section class="col gap12"><h2 class="label-up">Activity</h2>' + (acts || '<div class="dashed-empty">' + I('receipt', 48, 'lime') + '<p class="body-md lav">No bills in this group yet.</p></div>') + '</section>' +
       '<div class="row" style="gap:8px"><button class="btn-ghost" style="flex:1" data-a="inviteShare">' + I('userplus', 18) + ' Invite friends</button>' +
-      '<button class="btn-ghost" style="flex:1" data-a="openJoinHouse">' + I('people', 18) + ' Join another group</button></div>';
+      '<button class="btn-ghost" style="flex:1" data-a="newSplit">' + I('plus', 18) + ' Add expense</button></div>';
     return SS.shell({ main: main, dock: 'home' });
   };
 

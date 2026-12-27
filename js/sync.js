@@ -47,6 +47,11 @@ var SS = SS || {};
       applyMembers(d.members); Y.start(); return d;
     });
   };
+  // New group for the signed-in person: same create path as onboarding, then it becomes the active group.
+  Y.createGroup = function (name) {
+    if (Y.queue.length) return Promise.reject(new Error('Still syncing. Try again in a moment.'));
+    return Y.login({ mode: 'create', houseName: name, name: S.user.name, vpa: S.user.vpa, pin: '' });
+  };
   // All houses this person is in, so one account can keep several persistent groups.
   var HKEY = 'super.split.houses';
   Y.houses = function () { try { return JSON.parse(lsGet(HKEY) || '[]'); } catch (e) { return []; } };

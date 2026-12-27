@@ -279,10 +279,20 @@ var SS = SS || {};
       focus: null, kp: { target: 'amount' }, due: 'none', editTabId: null, search: ''
     };
   };
+  // How far the friends' typed amounts exceed the total (0 if they fit; the payer covers the rest).
+  SS.exactOver = function (d) {
+    var s = 0; d.squad.forEach(function (p) { if (p !== d.payerId) s += (d.exact && d.exact[p]) || 0; });
+    return Math.max(0, s - SS.draftTotal(d));
+  };
   SS.draftTotal = function (d) { return M.parseAmount(d.amountStr); };
   SS.draftShares = function (d) {
     var total = SS.draftTotal(d);
-    if (d.mode === 'exact' && d.exact) return d.exact;
+    if (d.mode === 'exact' && d.exact) {            // payer's share is the remainder, never typed
+      var out = {}, others = 0;
+      d.squad.forEach(function (p) { if (p !== d.payerId) { out[p] = d.exact[p] || 0; others += out[p]; } });
+      out[d.payerId] = Math.max(0, total - others);
+      return out;
+    }
     if (d.mode === 'percent' && d.pct) return M.splitPercent(total, d.pct, d.squad, d.payerId);
     return M.splitEqual(total, d.squad, d.payerId);
   };
@@ -312,8 +322,8 @@ var SS = SS || {};
     if (total <= 0) return { ok: false, reason: 'Enter an amount' };
     if (d.squad.length < 2) return { ok: false, reason: 'Add a friend to split with' };
     if (d.mode === 'exact') {
-      var left = total - M.sum(d.exact || {}, d.squad);
-      if (left !== 0) return { ok: false, reason: 'Fix ' + M.fmt(Math.abs(left)) + ' ' + (left > 0 ? 'left' : 'extra') + ' to continue', left: left };
+      var over = SS.exactOver(d);
+      if (over > 0) return { ok: false, reason: 'Over by ' + M.fmt(over), over: over };
     }
     return { ok: true };
   };

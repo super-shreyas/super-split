@@ -65,6 +65,6 @@ test('group screen renders; balances sum to 0 and pairwise balances match your n
   assert.strictEqual(pair, bal.you || 0);
   S.route = { name: 'group', params: {} };
   const html = SS.screens.group();
-  assert.ok(/Balances/.test(html) && /Activity/.test(html) && /Invite friends/.test(html) && !/undefined|NaN|\[object/.test(html));
-  assert.ok(/data-a="openGroup"/.test(SS.screens.home()));
+  assert.ok(/Balances/.test(html) && /Activity/.test(html) && /Invite friends/.test(html) && /Add expense/.test(html) && !/undefined|NaN|\[object/.test(html));
+  assert.ok(/data-a="openGroupRow"/.test(SS.screens.home()));
 });

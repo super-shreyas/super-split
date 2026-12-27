@@ -35,42 +35,36 @@ SS.screens = SS.screens || {};
       '<span class="font-dot big">' + U.dot(total > 0 ? base : 0) + '</span></div>' + note + '</section>' + rows;
   }
 
+  function ownLabel(d) { return d.payerId === 'you' ? 'Your share' : esc(SS.nameOf(d.payerId)) + "'s share"; }
   function exactBody(d, total) {
-    var ids = d.squad;
-    var left = total - M.sum(d.exact, ids);
-    var banner = left > 0
-      ? '<div class="banner banner-amber">' + I('alert', 20) + '<span>' + M.fmt(left) + ' left to assign</span></div>'
-      : left < 0 ? '<div class="banner banner-amber">' + I('alert', 20) + '<span>' + M.fmt(-left) + ' over the total</span></div>'
-        : '<div class="banner banner-lime">' + I('check', 20) + '<span>Balanced \u2022 \u20B90 left</span></div>';
+    var ids = d.squad, over = SS.exactOver(d), mine = SS.draftShares(d)[d.payerId];
+    var banner = over > 0
+      ? '<div class="banner banner-amber">' + I('alert', 20) + '<span>Over by ' + M.fmt(over) + '</span></div>'
+      : '<div class="banner banner-lime">' + I('check', 20) + '<span>' + ownLabel(d) + ' ' + M.fmt(mine) + '</span></div>';
     var rows = ids.map(function (pid) {
-      var label = SS.nameOf(pid) + (pid === d.payerId ? ' (Paid)' : '');
-      var cls = left === 0 && d.edited[pid] ? ' lime' : '';
+      var av = U.avatar(pid, 44, pid === 'you' ? 'lime' : 'purple');
+      if (pid === d.payerId) {
+        return '<div class="participant lime">' + av + '<span class="grow trunc" style="font-size:16px;font-weight:600">' + esc(SS.nameOf(pid)) + ' (Paid)</span>' +
+          '<span class="amount-pill lime" data-own-share style="justify-content:flex-end"><span class="sm lav" style="margin-right:6px">' + (d.payerId === 'you' ? 'Your share' : 'Share') + '</span><b>' + M.fmt(mine) + '</b></span></div>';
+      }
       var s = d.exactStr[pid];
       var val = s !== undefined && M.parseAmount(s) === d.exact[pid] ? s : (d.exact[pid] ? SS.paiseToStr(d.exact[pid]) : '');
-      return '<div class="participant' + cls + '">' + U.avatar(pid, 44, pid === 'you' ? 'lime' : 'purple') + '<span class="grow trunc" style="font-size:16px;font-weight:600">' + esc(label) + '</span>' +
-        '<label class="amount-pill' + cls + '"><span class="rupee-pre"></span><input id="ex-' + pid + '" class="pill-input" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0" data-input="exactAmt" data-pid="' + pid + '" aria-label="' + esc(SS.nameOf(pid)) + ' amount in rupees" value="' + esc(val) + '"></label></div>';
+      return '<div class="participant">' + av + '<span class="grow trunc" style="font-size:16px;font-weight:600">' + esc(SS.nameOf(pid)) + '</span>' +
+        '<label class="amount-pill"><span class="rupee-pre"></span><input id="ex-' + pid + '" class="pill-input" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0" data-input="exactAmt" data-pid="' + pid + '" aria-label="' + esc(SS.nameOf(pid)) + ' amount in rupees" value="' + esc(val) + '"></label></div>';
     }).join('');
-    var ab = M.autoBalance(d.exact, ids, d.edited, d.focus, total, d.payerId, SS.nameOf);
-    var chip = '';
-    if (ab && ab.ok) chip = '<button class="helper-chip" data-a="autoBalance">' + I('wand', 18) + esc(ab.label) + '</button>';
-    else if (ab) chip = '<button class="helper-chip" disabled>' + I('alert', 18) + "Can't auto-balance. Edit a row.</button>";
-    return banner + '<div class="col gap8">' + rows + '</div>' + chip;
+    return banner + '<div class="col gap8">' + rows + '</div>';
   }
 
   function percentBody(d, total) {
     var ids = d.squad;
     var shares = M.splitPercent(total, d.pct, ids, d.payerId);
     var rows = ids.map(function (pid) {
-      var v = d.pct[pid];
-      var locked = !!d.locked[pid];
-      var others = ids.some(function (o) { return o !== pid && !d.locked[o]; });
-      var dis = locked || !others;
+      var v = d.pct[pid], isPayer = pid === d.payerId;
       return '<div class="pct-row" data-prow="' + pid + '"><div class="row">' + U.avatar(pid, 40, pid === 'you' ? 'lime' : 'purple') +
-        '<span class="col grow"><span style="font-size:16px;font-weight:600">' + esc(SS.nameOf(pid)) + '</span><span class="sm lav" data-pamt="' + pid + '">' + M.fmt(shares[pid]) + '</span></span>' +
-        '<span class="pct-pill" data-ppct="' + pid + '">' + v + '%</span>' +
-        '<button class="lock-btn' + (locked ? ' on' : '') + '" data-a="togglePctLock" data-pid="' + pid + '" aria-label="' + (locked ? 'Unlock' : 'Lock') + ' ' + esc(SS.nameOf(pid)) + '">' + I(locked ? 'lock' : 'unlock', 18) + '</button></div>' +
-        '<input class="range" type="range" min="0" max="100" step="1" value="' + v + '" data-range="' + pid + '"' + (dis ? ' disabled' : '') +
-        ' style="background:linear-gradient(90deg,#B8EA7C ' + v + '%,rgba(255,255,255,.16) ' + v + '%)" aria-label="' + esc(SS.nameOf(pid)) + ' percent"></div>';
+        '<span class="col grow"><span style="font-size:16px;font-weight:600">' + esc(SS.nameOf(pid)) + (isPayer ? ' \u00B7 ' + ownLabel(d).toLowerCase() : '') + '</span><span class="sm lav" data-pamt="' + pid + '">' + M.fmt(shares[pid]) + '</span></span>' +
+        '<span class="pct-pill" data-ppct="' + pid + '">' + v + '%</span></div>' +
+        (isPayer ? '' : '<input class="range" type="range" min="0" max="100" step="1" value="' + v + '" data-range="' + pid + '"' +
+          ' style="background:linear-gradient(90deg,#B8EA7C ' + v + '%,rgba(255,255,255,.16) ' + v + '%)" aria-label="' + esc(SS.nameOf(pid)) + ' percent">') + '</div>';
     }).join('');
     return '<div class="banner banner-lime" data-pbanner>' + I('check', 20) + '<span>100% allocated \u2022 Balanced</span></div><div class="col gap8">' + rows + '</div>';
   }

@@ -191,3 +191,29 @@ test('simplify: fuzz 200 cases conserve total, end at zero, at most n-1 transfer
     assert.strictEqual(t.reduce((s, x) => s + x.paise, 0) <= Object.values(bal).filter(v => v > 0).reduce((s, v) => s + v, 0), true);
   }
 });
+
+// ---------- exact / percent: payer's share is automatic ----------
+test('exact: payer share = total - others, shares always sum to total; over-assigned blocks', () => {
+  const h = require('./harness')(), { SS } = h;
+  for (let k = 0; k < 200; k++) {
+    const total = 100 + k * 137, d = SS.newDraft({ squad: ['you', 'arjun', 'priya'], amountStr: SS.paiseToStr(total) });
+    SS.setMode(d, 'exact');
+    d.exact.arjun = (k * 31) % (total / 2 | 0); d.exact.priya = (k * 17) % (total / 2 | 0); d.exact.you = 999999; // payer typed value is ignored
+    const s = SS.draftShares(d), sum = s.you + s.arjun + s.priya;
+    assert.strictEqual(sum, total); assert.ok(s.you >= 0); assert.ok(SS.draftCheck(d).ok);
+  }
+  const d = SS.newDraft({ squad: ['you', 'arjun'], amountStr: '100' }); SS.setMode(d, 'exact'); d.exact.arjun = 15000;
+  assert.strictEqual(SS.exactOver(d), 5000); assert.ok(!SS.draftCheck(d).ok && /Over by/.test(SS.draftCheck(d).reason));
+  assert.ok(/Over by/.test(SS.screens.newSplit.call ? (SS.state.draft = d, SS.state.route = { name: 'newSplit', params: {} }, SS.screens.newSplit()) : ''));
+});
+test('percent: payer % is the remainder; shares sum to total in paise', () => {
+  const h = require('./harness')(), { SS } = h;
+  for (let k = 0; k < 200; k++) {
+    const total = 101 + k * 313, d = SS.newDraft({ squad: ['you', 'arjun', 'priya'], amountStr: SS.paiseToStr(total) });
+    SS.setMode(d, 'percent'); SS.state.draft = d;
+    SS.input.range('arjun', (k * 7) % 101); SS.input.range('priya', (k * 11) % 101); SS.input.range('you', 5); // payer slider is inert
+    const p = d.pct, s = SS.draftShares(d);
+    assert.strictEqual(p.you + p.arjun + p.priya, 100); assert.ok(p.you >= 0);
+    assert.strictEqual(s.you + s.arjun + s.priya, total);
+  }
+});

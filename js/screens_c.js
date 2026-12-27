@@ -117,6 +117,7 @@ SS.screens = SS.screens || {};
       else if (sh.type === 'install') body = installSheet();
       else if (sh.type === 'joinhouse') body = joinHouseSheet();
       else if (sh.type === 'simplify') body = simplifySheet();
+      else if (sh.type === 'creategroup') body = createGroupSheet();
       return '<div class="scrim" data-a="closeSheet"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>' + body + '</div>';
     }
   };
@@ -197,6 +198,15 @@ SS.screens = SS.screens || {};
       '</div>' +
       (j.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(j.err) + '</span></div>' : '') +
       '<button class="btn-cta" data-a="joinHouseSubmit"' + (j.busy ? ' disabled' : '') + '>' + (j.busy ? 'Please wait\u2026' : 'Join group') + '</button>' +
+      '<button class="btn-link" style="align-self:center" data-a="closeSheet">Cancel</button>';
+  }
+
+  function createGroupSheet() {
+    var c = S.createGroup || {};
+    return '<div class="col gap12"><h2 style="font-size:22px;line-height:28px;font-weight:700">Create group</h2><p class="lav body-md">Bills stay separate in each group. Invite friends with its code.</p></div>' +
+      '<input id="cg-name" class="note-input" style="text-align:left" value="' + esc(c.name || '') + '" data-input="cgName" maxlength="30" placeholder="Group name" autocomplete="off" enterkeyhint="done" aria-label="Group name">' +
+      (c.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(c.err) + '</span></div>' : '') +
+      '<button class="btn-cta" data-a="createGroupSubmit"' + (c.busy ? ' disabled' : '') + '>' + (c.busy ? 'Please wait\u2026' : 'Create group') + '</button>' +
       '<button class="btn-link" style="align-self:center" data-a="closeSheet">Cancel</button>';
   }
 

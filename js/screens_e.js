@@ -107,6 +107,26 @@ SS.screens = SS.screens || {};
       SS.toast('Joined ' + d.houseName); SS.touch();
     }, function (e) { j.busy = false; j.err = e.message || 'Could not connect.'; SS.touch(); });
   };
+  S.createGroup = S.createGroup || { name: '', err: '', busy: false };
+  SS.input.cgName = function (v) { S.createGroup.name = String(v).slice(0, 30); };
+  act.openCreateGroup = function () { S.createGroup = { name: '', err: '', busy: false }; S.sheet = { type: 'creategroup' }; };
+  act.createGroupSubmit = function () {
+    var c = S.createGroup, nm = c.name.trim(); c.err = '';
+    if (nm.length < 2 || nm.length > 30) c.err = 'Group name needs 2 to 30 characters.';
+    if (c.err) return;
+    c.busy = true;
+    SS.sync.createGroup(nm).then(function () {
+      c.busy = false; S.sheet = null; S.stack = []; S.route = { name: 'home', params: {} };
+      SS.toast('Group created'); SS.touch();
+    }, function (e) { c.busy = false; c.err = e.message || 'Could not connect.'; SS.touch(); });
+  };
+  // Home: tap a group = make it active (if it isn't) and open its page.
+  act.openGroupRow = function (d) {
+    if (!S.house || S.house.code !== d.h) {
+      if (!SS.sync.switchTo(d.h)) { SS.toast('Still syncing. Try again in a moment.', 'warn'); return; }
+    }
+    SS.go('group');
+  };
   act.switchHouse = function (d) { if (SS.sync.switchTo(d.h)) { S.sheet = null; S.stack = []; S.route = { name: 'home', params: {} }; SS.toast('Switched to ' + S.house.name); } };
   act.inviteShare = function () {
     SS.shareText(SS.sync.inviteText(), function (ok, aborted, copied) { if (ok) { SS.toast(copied ? 'Invite copied' : 'Invite sent'); SS.touch(); } });

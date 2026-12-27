@@ -129,7 +129,10 @@ var SS = SS || {};
   SS.input.guest = function (v) { if (S.draft) S.draft.guestNum = String(v).replace(/[<>]/g, '').slice(0, 20); };
   SS.input.range = function (pid, v) {
     var D = S.draft; if (!D || D.mode !== 'percent') return;
-    D.pct = M.rebalancePercent(D.pct, D.squad, pid, Number(v), D.locked, D.payerId);
+    // The payer's % is the remainder: every other row is held, so only the payer row absorbs the change.
+    var hold = {}; D.squad.forEach(function (p) { if (p !== D.payerId && p !== pid) hold[p] = true; });
+    if (pid === D.payerId) return;
+    D.pct = M.rebalancePercent(D.pct, D.squad, pid, Number(v), hold, D.payerId);
   };
   // Native keyboard: handlers return the cleaned string so the field can be corrected without a re-render.
   SS.input.amt = function (v) {
@@ -168,7 +171,6 @@ var SS = SS || {};
     var ab = M.autoBalance(D.exact, D.squad, D.edited, D.focus, SS.draftTotal(D), D.payerId, SS.nameOf);
     if (ab && ab.ok) { D.exact = ab.next; D.kp = null; }
   };
-  act.togglePctLock = function (d) { var D = S.draft; D.locked[d.pid] = !D.locked[d.pid]; };
   act.setPayer = function (d) { var D = S.draft; D.payerId = d.pid; SS.reseed(D); S.sheet = null; };
   act.setDue = function (d) { S.draft.due = d.v; S.sheet = null; };
   act.createSplit = function () {

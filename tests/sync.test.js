@@ -142,7 +142,7 @@ test('home: a solo user joins another house by code and lands in it', async () =
   assert.notStrictEqual(me.S.house.code, solo);
   assert.strictEqual(me.S.house.code, host.S.house.code);
   assert.strictEqual(me.S.sheet, null);
-  assert.ok(me.SS.screens.home().includes('Your group'));
+  assert.ok(me.SS.screens.home().includes('My groups'));
   me.SS.act.openJoinHouse(); assert.ok(me.SS.sheets.render().includes('Join a group'));
 });
 
@@ -156,4 +156,15 @@ test('sign in: existing name works without a UPI ID; unknown name is refused and
   assert.ok(/data-a="joinAsNew"/.test(no.SS.screens.join()));
   assert.strictEqual((await svc.join(st, { mode: 'join', house: code, name: 'Ashaa', vpa: 'ashaa@okaxis' }, '9.9.9.9')).members.length, 2); // joining as new still works
   no.SS.act.joinAsNew(); assert.strictEqual(no.S.joinForm.mode, 'join');
+});
+
+test('create group: becomes the active group, remembered, tabs reset; empty name refused', async () => {
+  const st = memoryStore(), p = await phone(st, { mode: 'create', houseName: 'Flat', name: 'Asha', pin: '', vpa: 'asha@okaxis' });
+  const first = p.S.house.code;
+  p.SS.act.openCreateGroup(); p.SS.input.cgName('x'); p.SS.act.createGroupSubmit();
+  assert.ok(p.S.createGroup.err && p.S.house.code === first);
+  p.SS.input.cgName('Goa trip'); p.SS.act.createGroupSubmit(); await tick();
+  assert.ok(p.S.house.code !== first && p.S.house.name === 'Goa trip' && p.S.sheet === null && p.SS.sync.houses().length === 2);
+  assert.ok(p.SS.screens.home().includes('Goa trip') && p.SS.screens.home().includes('Asha&#39;s group'));
+  assert.ok(p.SS.act.openGroupRow({ h: first }) === undefined && p.S.house.code === first && p.S.route.name === 'group');
 });
