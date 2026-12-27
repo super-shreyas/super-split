@@ -39,7 +39,7 @@ var SS = SS || {};
     list.forEach(function (m) { SS.PEOPLE[m.id] = { name: m.name, upi: m.upi }; if (m.id === Y.me()) { S.user.name = m.name; S.user.vpa = m.upi; } });
   }
   Y.login = function (f) {
-    return api('/api/join', { mode: f.mode, house: f.house, houseName: f.houseName, name: f.name, pin: f.pin, vpa: f.vpa }, false).then(function (d) {
+    return api('/api/join', { mode: f.mode === 'create' ? 'create' : 'join', signin: f.mode === 'signin', house: f.house, houseName: f.houseName, name: f.name, pin: f.pin, vpa: f.vpa }, false).then(function (d) {
       Y.session = { token: d.token, uid: d.uid, house: d.house, houseName: d.houseName }; Y.on = true; Y.v = null;
       lsSet(SKEY, JSON.stringify(Y.session));
       Y.remember(Y.session);

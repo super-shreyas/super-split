@@ -145,3 +145,15 @@ test('home: a solo user joins another house by code and lands in it', async () =
   assert.ok(me.SS.screens.home().includes('Your group'));
   me.SS.act.openJoinHouse(); assert.ok(me.SS.sheets.render().includes('Join a group'));
 });
+
+test('sign in: existing name works without a UPI ID; unknown name is refused and offers Join as new', async () => {
+  const st = memoryStore(), a = await phone(st, { mode: 'create', houseName: 'F', name: 'Asha', pin: '', vpa: 'asha@okaxis' });
+  const code = a.S.house.code;
+  const ok = await phone(st, { mode: 'signin', house: code, name: 'Asha', pin: '', vpa: '' });
+  assert.ok(ok.SS.sync.on && ok.S.route.name === 'home' && ok.S.user.vpa === 'asha@okaxis');
+  const no = await phone(st, { mode: 'signin', house: code, name: 'Ashaa', pin: '', vpa: '' });
+  assert.ok(!no.SS.sync.on && no.S.joinForm.errCode === 'noname' && /couldn't find that name/i.test(no.S.joinForm.err));
+  assert.ok(/data-a="joinAsNew"/.test(no.SS.screens.join()));
+  assert.strictEqual((await svc.join(st, { mode: 'join', house: code, name: 'Ashaa', vpa: 'ashaa@okaxis' }, '9.9.9.9')).members.length, 2); // joining as new still works
+  no.SS.act.joinAsNew(); assert.strictEqual(no.S.joinForm.mode, 'join');
+});

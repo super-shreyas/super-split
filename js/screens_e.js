@@ -12,13 +12,13 @@ SS.screens = SS.screens || {};
     var h = f.vpaHandle === '_other' ? f.vpaOther : f.vpaHandle;
     f.vpa = f.vpaLocal && h ? f.vpaLocal + '@' + h : '';
   }
-  function vpaField(f) {
+  function vpaField(f, optional) {
     var phone = f.vpaMode !== 'id';
     var h = f.vpaHandle === '_other' ? f.vpaOther : f.vpaHandle;
     var chips = HANDLES.concat(['_other']).map(function (x) {
       return '<button type="button" class="handle-chip' + (f.vpaHandle === x ? ' on' : '') + '" data-a="vpaHandle" data-h="' + x + '">' + (x === '_other' ? 'Other' : '@' + x) + '</button>';
     }).join('');
-    return '<div class="col gap8"><span class="label-up">Your UPI ID</span>' +
+    return '<div class="col gap8"><span class="label-up">Your UPI ID' + (optional ? ' (optional)' : '') + '</span>' +
       '<div class="vpa-box"><input id="jf-vpa" value="' + esc(f.vpaLocal) + '" data-input="jfVpaLocal" ' +
       (phone ? 'inputmode="numeric" maxlength="10" placeholder="Mobile number" autocomplete="tel-national"' : 'inputmode="text" maxlength="40" placeholder="yourname" autocomplete="off"') +
       ' enterkeyhint="next" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="UPI ID before the @"><span class="vpa-suf" id="jf-vpa-suf">' + (h ? '@' + esc(h) : '@bank') + '</span></div>' +
@@ -28,25 +28,30 @@ SS.screens = SS.screens || {};
   }
 
   SS.screens.join = function () {
-    var f = S.joinForm, create = f.mode === 'create';
+    var f = S.joinForm, create = f.mode === 'create', signin = f.mode === 'signin';
     function field(id, label, val, attrs) {
       return '<label class="col gap8"><span class="label-up">' + label + '</span><input id="' + id + '" class="note-input" style="text-align:left" value="' + esc(val) + '" ' + attrs + '></label>';
     }
     var main = '<div class="row between" style="padding-top:8px">' + U.wordmark() + '</div>' +
-      '<h1 style="font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.5px">' + (create ? 'Split bills. Get paid back.' : 'Join a group') + '</h1>' +
-      '<p class="lav body-md" style="margin-top:-6px">' + (create ? 'Add friends, split the bill. They pay from any UPI app.' : 'Enter the group code your friend shared.') + '</p>' +
+      '<h1 style="font-size:30px;line-height:36px;font-weight:700;letter-spacing:-.5px">' + (create ? 'Split bills. Get paid back.' : signin ? 'Welcome back' : 'Join a group') + '</h1>' +
+      '<p class="lav body-md" style="margin-top:-6px">' + (create ? 'Add friends, split the bill. They pay from any UPI app.' : signin ? 'Enter your group code and the name you joined with.' : 'Enter the group code your friend shared.') + '</p>' +
       (create ? '' : field('jf-house', 'Group code', f.house, 'data-input="jfHouse" maxlength="6" placeholder="ABC234" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"')) +
       field('jf-name', 'Your name', f.name, 'data-input="jfName" maxlength="20" placeholder="Your name" autocapitalize="words" autocomplete="off"') +
-      vpaField(f) +
+      vpaField(f, signin) +
       (f.err ? '<div class="notice amber">' + I('alert', 20) + '<span>' + esc(f.err) + '</span></div>' : '') +
+      (f.errCode === 'noname' ? '<button class="btn-ghost" data-a="joinAsNew">Join as new</button>' : '') +
 '';
-    var cta = U.ctaBar('<button class="btn-cta" data-a="joinSubmit"' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'Please wait\u2026' : (create ? 'Get started' : 'Join group') + ' ' + I('arrow', 20)) + '</button>' +
-      '<button class="btn-link" style="align-self:center" data-a="joinMode" data-m="' + (create ? 'join' : 'create') + '">' + (create ? 'Have a group code?' : 'New here? Get started') + '</button>');
+    var link = function (m, t) { return '<button class="btn-link" style="align-self:center" data-a="joinMode" data-m="' + m + '">' + t + '</button>'; };
+    var cta = U.ctaBar('<button class="btn-cta" data-a="joinSubmit"' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'Please wait\u2026' : (create ? 'Get started' : signin ? 'Sign in' : 'Join group') + ' ' + I('arrow', 20)) + '</button>' +
+      (create ? '' : link('create', 'New here? Get started')) +
+      (f.mode === 'join' ? '' : link('join', 'Join with a group code')) +
+      (signin ? '' : link('signin', 'Already use super.split? Sign in')));
     return SS.shell({ main: main, cta: cta });
   };
 
   var act = SS.act;
-  act.joinMode = function (d) { S.joinForm.mode = d.m; S.joinForm.err = ''; };
+  act.joinMode = function (d) { S.joinForm.mode = d.m; S.joinForm.err = ''; S.joinForm.errCode = ''; };
+  act.joinAsNew = function () { S.joinForm.mode = 'join'; S.joinForm.err = ''; S.joinForm.errCode = ''; };
   SS.input.jfName = function (v) { S.joinForm.name = v; };
   SS.input.jfPin = function (v) { S.joinForm.pin = String(v).replace(/\D/g, '').slice(0, 4); };
   SS.input.jfHouse = function (v) { S.joinForm.house = String(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); };
@@ -69,10 +74,10 @@ SS.screens = SS.screens || {};
   act.vpaMode = function (d) { var f = S.joinForm; f.vpaMode = d.m; f.vpaLocal = ''; composeVpa(f); };
   act.vpaHandle = function (d) { var f = S.joinForm; f.vpaHandle = d.h; composeVpa(f); };
   act.joinSubmit = function () {
-    var f = S.joinForm; f.err = '';
+    var f = S.joinForm; f.err = ''; f.errCode = '';
     if (f.name.trim().length < 2) f.err = 'Enter your name.';
-    else if (f.mode === 'join' && !/^[A-Z0-9]{6}$/.test(f.house)) f.err = 'Group code is 6 characters.';
-    else if (!SS.link.isVpa(f.vpa)) f.err = 'Add your mobile number or UPI ID, then choose your bank.';
+    else if (f.mode !== 'create' && !/^[A-Z0-9]{6}$/.test(f.house)) f.err = 'Group code is 6 characters.';
+    else if (f.mode !== 'signin' && !SS.link.isVpa(f.vpa)) f.err = 'Add your mobile number or UPI ID, then choose your bank.';
     if (f.err) return;
     f.busy = true;
     SS.sync.login(f.mode === 'create' ? Object.assign({}, f, { houseName: f.name.trim().slice(0, 16) + "'s group" }) : f).then(function (d) {
@@ -84,7 +89,7 @@ SS.screens = SS.screens || {};
       try { asked = localStorage.getItem('ss.installAsked') === '1'; if (!asked) localStorage.setItem('ss.installAsked', '1'); } catch (e) { }
       if (P && P.isIosSafari && !P.standalone && !asked) S.sheet = { type: 'install' };
       SS.touch();
-    }, function (e) { f.busy = false; f.err = e.message || 'Could not connect.'; SS.touch(); });
+    }, function (e) { f.busy = false; f.err = e.message || 'Could not connect.'; f.errCode = e.code || ''; SS.touch(); });
   };
   // Home: join another group with its code; name, UPI ID come from this account.
   S.joinHouse = S.joinHouse || { code: '', pin: '', err: '', busy: false };
